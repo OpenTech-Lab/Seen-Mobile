@@ -159,12 +159,15 @@ find "${VERSION_DIR}" -maxdepth 1 -type f -name '*.md' ! -name "${VERSION_NAME}.
 echo "✓ Removed old version notes in ${VERSION_DIR} (kept ${VERSION_NAME}.md)"
 
 # 3) Add and commit
-git -C "${PROJECT_ROOT}" add \
-  "${PUBSPEC}" \
-  "${ANDROID_LOCAL_PROPERTIES}" \
-  "${IOS_PBXPROJ}" \
-  "${VERSION_FILE}" || true
-git -C "${PROJECT_ROOT}" add -A "${VERSION_DIR}" || true
+# Stage each file separately: one `git add` with a missing or ignored path
+# (android/local.properties in a fresh checkout) stages nothing at all.
+for f in "${PUBSPEC}" "${IOS_PBXPROJ}" "${VERSION_FILE}"; do
+  git -C "${PROJECT_ROOT}" add "${f}"
+done
+if [ -f "${ANDROID_LOCAL_PROPERTIES}" ] && git -C "${PROJECT_ROOT}" ls-files --error-unmatch "${ANDROID_LOCAL_PROPERTIES}" >/dev/null 2>&1; then
+  git -C "${PROJECT_ROOT}" add "${ANDROID_LOCAL_PROPERTIES}"
+fi
+git -C "${PROJECT_ROOT}" add -A "${VERSION_DIR}"
 
 if [ -f "${IOS_GENERATED_XCCONFIG}" ]; then
   git -C "${PROJECT_ROOT}" add "${IOS_GENERATED_XCCONFIG}" || true
