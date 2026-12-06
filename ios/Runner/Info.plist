@@ -27,7 +27,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>#seen needs camera access to record geo-tagged photos and videos for citizen reporting.</string>
+	<string>#seen uses the camera to take geo-tagged photos and videos for your posts, and to scan QR codes to restore your identity or sign in on a desktop browser.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>#seen uses Face ID or your device passcode to unlock a saved account on this device.</string>
 	<key>NSMicrophoneUsageDescription</key>
