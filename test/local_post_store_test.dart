@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mobile/models/media_post.dart';
+import 'package:mobile/services/deleted_posts.dart';
 import 'package:mobile/services/local_post_store.dart';
 
 void main() {
@@ -118,6 +119,52 @@ void main() {
   );
 
   test(
+    'removeMatchingPost keeps another published post with the same photo',
+    () async {
+      final target = _post(id: 'uuid-1').copyWith(contentHashes: ['photo']);
+      final other = _post(id: 'uuid-2').copyWith(contentHashes: ['photo']);
+      await LocalPostStore.instance.savePosts([target, other]);
+
+      await LocalPostStore.instance.removeMatchingPost(target);
+
+      final posts = await LocalPostStore.instance.loadPosts();
+      expect(posts.map((post) => post.id), ['uuid-2']);
+    },
+  );
+
+  test('a deleted post is not saved again from stale feed rows', () async {
+    final post = _post(id: 'deleted-post');
+    DeletedPosts.instance.add(post);
+    addTearDown(() => DeletedPosts.instance.remove(post));
+
+    await LocalPostStore.instance.savePosts([post, _post(id: 'kept-post')]);
+
+    final posts = await LocalPostStore.instance.loadPosts();
+    expect(posts.map((post) => post.id), ['kept-post']);
+  });
+
+  test('a new draft may reuse the id of a removed draft', () async {
+    final draft = _post(
+      id: 'photo-hash',
+    ).copyWith(deliveryState: PostDeliveryState.failedToSend);
+    await LocalPostStore.instance.savePost(draft);
+    DeletedPosts.instance.add(draft);
+    addTearDown(() => DeletedPosts.instance.remove(draft));
+    await LocalPostStore.instance.removeMatchingPost(draft);
+    expect(
+      await LocalPostStore.instance.loadPosts(includeFailedToSend: true),
+      isEmpty,
+    );
+
+    await LocalPostStore.instance.savePost(draft);
+
+    final posts = await LocalPostStore.instance.loadPosts(
+      includeFailedToSend: true,
+    );
+    expect(posts.map((post) => post.id), ['photo-hash']);
+  });
+
+  test(
     'updateAuthorProfile rewrites saved posts for the matching pubkey',
     () async {
       final original = _post(id: 'author-post');
@@ -143,20 +190,23 @@ void main() {
     },
   );
 
-  test('runWithWritesPaused prevents background saves from repopulating data', () async {
-    await LocalPostStore.instance.savePost(_post(id: 'original-post'));
+  test(
+    'runWithWritesPaused prevents background saves from repopulating data',
+    () async {
+      await LocalPostStore.instance.savePost(_post(id: 'original-post'));
 
-    await LocalPostStore.instance.runWithWritesPaused(() async {
-      await LocalPostStore.instance.clearAll(force: true);
-      await LocalPostStore.instance.savePost(_post(id: 'repopulated-post'));
-    });
+      await LocalPostStore.instance.runWithWritesPaused(() async {
+        await LocalPostStore.instance.clearAll(force: true);
+        await LocalPostStore.instance.savePost(_post(id: 'repopulated-post'));
+      });
 
-    final posts = await LocalPostStore.instance.loadPosts(
-      includeFailedToSend: true,
-    );
+      final posts = await LocalPostStore.instance.loadPosts(
+        includeFailedToSend: true,
+      );
 
-    expect(posts, isEmpty);
-  });
+      expect(posts, isEmpty);
+    },
+  );
 }
 
 MediaPost _post({
