@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
+import 'package:mobile/services/image_decoding.dart';
 import 'package:mobile/services/media_processing_service.dart';
 
 void main() {
@@ -84,8 +85,34 @@ void main() {
       MediaProcessingService.forTesting(
         tempDirLoader: () async => tempDir,
       ).optimizeForUpload(source, isVideo: false),
-      throwsA(isA<MediaProcessingException>()),
+      throwsA(isA<UnreadablePhotoException>()),
     );
+  });
+
+  test('optimizeForUpload blends transparency only once', () async {
+    final tempDir = await Directory.systemTemp.createTemp('spot-media-png-');
+    addTearDown(() => tempDir.delete(recursive: true));
+    final image = img.Image(width: 32, height: 32, numChannels: 4);
+    img.fill(image, color: img.ColorRgba8(0, 0, 0, 128));
+    final source = File('${tempDir.path}/half.png');
+    await source.writeAsBytes(img.encodePng(image));
+
+    final optimized = await MediaProcessingService.forTesting(
+      tempDirLoader: () async => tempDir,
+    ).optimizeForUpload(source, isVideo: false);
+
+    final pixel = img
+        .decodeImage(await optimized.readAsBytes())!
+        .getPixel(16, 16);
+    expect(pixel.r, closeTo(127, 4));
+  });
+
+  test('isVideoPath knows the formats phones save', () {
+    final service = MediaProcessingService.instance;
+    for (final path in ['a.mp4', 'a.MOV', 'a.m4v', 'a.webm', 'a.3gp']) {
+      expect(service.isVideoPath(path), isTrue, reason: path);
+    }
+    expect(service.isVideoPath('a.heic'), isFalse);
   });
 
   test('optimizeForUpload keeps videos unchanged', () async {

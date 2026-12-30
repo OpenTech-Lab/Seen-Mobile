@@ -1336,6 +1336,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get photoNotReadableBody => '貼文尚未發布。請移除此照片或選擇其他照片。';
+
+  @override
+  String get photoNotPreparedTitle => '無法處理此照片';
+
+  @override
+  String get photoNotPreparedBody => '貼文尚未發布。請檢查手機的可用空間後再試一次。';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -2670,4 +2676,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get photoNotReadableBody => '貼文尚未發布。請移除此照片或選擇其他照片。';
+
+  @override
+  String get photoNotPreparedTitle => '無法處理此照片';
+
+  @override
+  String get photoNotPreparedBody => '貼文尚未發布。請檢查手機的可用空間後再試一次。';
 }

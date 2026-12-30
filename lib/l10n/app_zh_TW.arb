@@ -441,5 +441,7 @@
   "videoFacesNotBlurredBody": "「模糊臉孔」僅適用於照片。影片中的人可能會被認出。",
   "postAnywayButton": "仍要發布",
   "photoNotReadableTitle": "無法讀取此照片",
-  "photoNotReadableBody": "貼文尚未發布。請移除此照片或選擇其他照片。"
+  "photoNotReadableBody": "貼文尚未發布。請移除此照片或選擇其他照片。",
+  "photoNotPreparedTitle": "無法處理此照片",
+  "photoNotPreparedBody": "貼文尚未發布。請檢查手機的可用空間後再試一次。"
 }

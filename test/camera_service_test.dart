@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
 import 'package:mobile/services/camera_service.dart';
+import 'package:mobile/services/image_decoding.dart';
 
 void main() {
   group('CameraService.applyFaceBlur', () {
@@ -132,15 +133,16 @@ void main() {
             throw const FileSystemException('full'),
       );
 
-      for (final (service, file) in [
-        (detectorFails, photo),
-        (cannotSave, photo),
-        (detectorFails, unreadable),
-        (detectorFails, File('${tempDir.path}/missing.jpg')),
-      ]) {
+      for (final service in [detectorFails, cannotSave]) {
         await expectLater(
-          service.applyFaceBlur(file),
+          service.applyFaceBlur(photo),
           throwsA(isA<FaceBlurException>()),
+        );
+      }
+      for (final file in [unreadable, File('${tempDir.path}/missing.jpg')]) {
+        await expectLater(
+          detectorFails.applyFaceBlur(file),
+          throwsA(isA<UnreadablePhotoException>()),
         );
       }
     });

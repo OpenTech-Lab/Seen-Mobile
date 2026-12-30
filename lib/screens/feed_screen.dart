@@ -248,15 +248,17 @@ class FeedScreenState extends State<FeedScreen>
 
     setState(() => _isFetchingMore = true);
     try {
-      final olderPosts = _visibleRemotePosts(
-        await _repo.fetchPostsPage(before: cursor, limit: 20),
-      );
+      final page = await _repo.fetchPostsPage(before: cursor, limit: 20);
+      final olderPosts = _visibleRemotePosts(page);
       if (mounted) {
         _pagedPosts = mergePostsPreservingLocalState(_pagedPosts, olderPosts);
         final merged = _rebuildPosts();
-        if (merged.isNotEmpty) {
-          _oldestTimestamp =
-              (merged.last.capturedAt.millisecondsSinceEpoch ~/ 1000) - 1;
+        // Move on by what was fetched, not by what is shown: a page can hold
+        // nothing but hidden posts.
+        if (page.isNotEmpty) {
+          _oldestTimestamp = page
+              .map((post) => post.capturedAt.millisecondsSinceEpoch ~/ 1000 - 1)
+              .reduce((oldest, next) => next < oldest ? next : oldest);
         }
         setState(() => _posts = merged);
       }

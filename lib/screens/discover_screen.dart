@@ -1013,7 +1013,7 @@ class _DiscoverSearchResultsScreenState
   Future<void> _refresh() async {
     await _sub?.cancel();
     _repo.reset();
-    setState(() => _posts = List<MediaPost>.from(widget.initialPosts));
+    setState(() => _posts = _visiblePosts(widget.initialPosts));
     await _initFeed();
     if (_usesTabbedLayout) {
       setState(() => _isLoadingProfiles = true);

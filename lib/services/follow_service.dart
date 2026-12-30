@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:mobile/core/tag_normalizer.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -20,6 +21,7 @@ class FollowService {
   Set<String> _followedTags = {};
   Set<String> _hiddenPostIds = {};
   bool _loaded = false;
+  bool _hasUnsavedChanges = false;
   Directory? _debugStorageDirectory;
   final _changes = StreamController<void>.broadcast();
 
@@ -41,9 +43,7 @@ class FollowService {
             .map((tag) => normalizeTag(tag.toString()))
             .where((tag) => tag.isNotEmpty)
             .toSet();
-        _hiddenPostIds = Set<String>.from(
-          data['hiddenPostIds'] as List? ?? [],
-        );
+        _hiddenPostIds = Set<String>.from(data['hiddenPostIds'] as List? ?? []);
       }
     } catch (_) {}
     _loaded = true;
@@ -139,7 +139,9 @@ class FollowService {
 
   Future<void> hidePost(String postId) async {
     await init();
-    if (postId.isEmpty || !_hiddenPostIds.add(postId)) return;
+    if (postId.isEmpty) return;
+    // After a failed write, hiding the same post again tries the write again.
+    if (!_hiddenPostIds.add(postId) && !_hasUnsavedChanges) return;
     await _save();
     _emitChange();
   }
@@ -178,7 +180,11 @@ class FollowService {
           'hiddenPostIds': _hiddenPostIds.toList(),
         }),
       );
-    } catch (_) {}
+      _hasUnsavedChanges = false;
+    } catch (error) {
+      _hasUnsavedChanges = true;
+      debugPrint('[FollowService] Failed to save: $error');
+    }
   }
 
   Future<File> _file() async {

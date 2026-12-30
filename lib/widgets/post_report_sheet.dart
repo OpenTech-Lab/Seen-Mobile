@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:mobile/features/metadata/metadata_service.dart';
@@ -23,7 +25,7 @@ Future<void> showPostReportSheet(
 }) async {
   final l10n = AppLocalizations.of(context)!;
   final messenger = ScaffoldMessenger.of(context);
-  final didSubmit = await showModalBottomSheet<bool>(
+  await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     backgroundColor: SpotColors.surface,
@@ -35,20 +37,23 @@ Future<void> showPostReportSheet(
       child: UserReportSheet(
         title: l10n.reportPostTitle,
         subtitle: l10n.reportPostSubtitle,
-        onSubmit: (reason, details) =>
-            sendReport?.call(reason.storageValue, details) ??
-            MetadataService.instance.reportContent(
-              postId: post.nostrEventId,
-              contentHash: post.contentHash,
-              reason: reason.storageValue,
-              details: details,
-              wallet: wallet,
-            ),
+        onSubmit: (reason, details) async {
+          await (sendReport?.call(reason.storageValue, details) ??
+              MetadataService.instance.reportContent(
+                postId: post.nostrEventId,
+                contentHash: post.contentHash,
+                reason: reason.storageValue,
+                details: details,
+                wallet: wallet,
+              ));
+          // Here, not after the sheet closes: the person may dismiss the sheet
+          // while the report is still being sent.
+          unawaited(FollowService.instance.hidePost(post.nostrEventId));
+          messenger.showSnackBar(
+            SnackBar(content: Text(l10n.reportedContentHidden)),
+          );
+        },
       ),
     ),
   );
-  if (didSubmit != true) return;
-
-  await FollowService.instance.hidePost(post.nostrEventId);
-  messenger.showSnackBar(SnackBar(content: Text(l10n.reportedContentHidden)));
 }

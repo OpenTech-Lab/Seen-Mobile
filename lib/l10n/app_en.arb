@@ -1364,5 +1364,11 @@
   "@photoNotReadableTitle": {},
 
   "photoNotReadableBody": "Nothing was posted. Remove the photo or choose another one.",
-  "@photoNotReadableBody": {}
+  "@photoNotReadableBody": {},
+
+  "photoNotPreparedTitle": "This photo could not be prepared",
+  "@photoNotPreparedTitle": {},
+
+  "photoNotPreparedBody": "Nothing was posted. Check the free space on your phone and try again.",
+  "@photoNotPreparedBody": {}
 }

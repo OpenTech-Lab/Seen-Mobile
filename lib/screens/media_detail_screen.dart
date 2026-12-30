@@ -11,6 +11,7 @@ import 'package:mobile/features/p2p/p2p_service.dart';
 import 'package:mobile/l10n/app_localizations.dart';
 import 'package:mobile/models/media_post.dart';
 import 'package:mobile/services/local_post_store.dart';
+import 'package:mobile/services/media_processing_service.dart';
 import 'package:mobile/services/media_resolver.dart';
 import 'package:mobile/services/media_sync_service.dart';
 import 'package:mobile/theme/spot_theme.dart';
@@ -586,10 +587,5 @@ class _UnavailableMediaStage extends StatelessWidget {
   }
 }
 
-bool _isVideoPath(String path) {
-  final lower = path.toLowerCase();
-  return lower.endsWith('.mp4') ||
-      lower.endsWith('.mov') ||
-      lower.endsWith('.avi') ||
-      lower.endsWith('.mkv');
-}
+bool _isVideoPath(String path) =>
+    MediaProcessingService.instance.isVideoPath(path);

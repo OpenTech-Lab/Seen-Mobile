@@ -2596,6 +2596,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nothing was posted. Remove the photo or choose another one.'**
   String get photoNotReadableBody;
+
+  /// No description provided for @photoNotPreparedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This photo could not be prepared'**
+  String get photoNotPreparedTitle;
+
+  /// No description provided for @photoNotPreparedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was posted. Check the free space on your phone and try again.'**
+  String get photoNotPreparedBody;
 }
 
 class _AppLocalizationsDelegate

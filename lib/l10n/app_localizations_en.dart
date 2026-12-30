@@ -1401,4 +1401,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get photoNotReadableBody =>
       'Nothing was posted. Remove the photo or choose another one.';
+
+  @override
+  String get photoNotPreparedTitle => 'This photo could not be prepared';
+
+  @override
+  String get photoNotPreparedBody =>
+      'Nothing was posted. Check the free space on your phone and try again.';
 }

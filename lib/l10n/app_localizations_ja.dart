@@ -1356,4 +1356,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get photoNotReadableBody => '投稿は行われていません。写真を削除するか、別の写真を選んでください。';
+
+  @override
+  String get photoNotPreparedTitle => 'この写真を準備できませんでした';
+
+  @override
+  String get photoNotPreparedBody => '投稿は行われていません。端末の空き容量を確認して、もう一度お試しください。';
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -54,6 +55,74 @@ void main() {
     expect(events.map((event) => event.hashtag), ['mixed', 'witnesses-only']);
     expect(events.first.posts.single.id, 'a');
     expect(events.first.participantCount, 1);
+  });
+
+  test('answers below a hidden post do not become threads of their own', () {
+    final visible = filterHiddenPosts(
+      [
+        _post('answer', 'ok', replyTo: 'reply'),
+        _post('reply', 'muted', replyTo: 'root'),
+        _post('root', 'ok'),
+        _post('other', 'ok', replyTo: 'not-loaded'),
+      ],
+      hiddenAuthors: {'muted'},
+      hiddenPostIds: const {},
+    );
+
+    expect(visible.map((post) => post.id), ['root', 'other']);
+  });
+
+  test('a hidden post is saved again after a failed write', () async {
+    final service = FollowService.instance;
+    service.debugSetStorageDirectory(Directory('${storage.path}/missing'));
+    await service.hidePost('bad');
+    expect(service.hiddenPostIds, {'bad'});
+
+    service.debugSetStorageDirectory(storage);
+    await service.hidePost('bad');
+    final saved = File('${storage.path}/follow_data.json');
+    expect(await saved.readAsString(), contains('"hiddenPostIds":["bad"]'));
+  });
+
+  testWidgets('a report sheet dismissed while sending still hides the post', (
+    tester,
+  ) async {
+    final sending = Completer<void>();
+    await tester.pumpWidget(_app(const Scaffold(body: Text('home'))));
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showPostReportSheet(
+                  context,
+                  post: _post('bad', 'someone'),
+                  wallet: _wallet(),
+                  sendReport: (_, _) => sending.future,
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Submit report'));
+    await tester.pump();
+
+    navigator.pop();
+    await tester.pump(const Duration(milliseconds: 20));
+    sending.complete();
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(find.text('open'), findsOneWidget);
+    expect(FollowService.instance.hiddenPostIds, {'bad'});
   });
 
   testWidgets('thread hides muted replies but keeps the answers to them', (

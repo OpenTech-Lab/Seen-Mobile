@@ -158,13 +158,11 @@ class CameraService {
   /// Applies on-device face blurring to [imageFile] for Danger Mode photos.
   ///
   /// Returns [imageFile] itself only when it was checked and no face was found.
-  /// Throws [FaceBlurException] when the check or the blur could not be done, so
-  /// that a photo the person asked to protect is never published as it is.
+  /// Throws [UnreadablePhotoException] when the photo can't be read, and
+  /// [FaceBlurException] when the check or the blur could not be done, so that a photo the person asked to protect is never published as it is.
   Future<File> applyFaceBlur(File imageFile) async {
+    final decoded = await decodePhoto(imageFile);
     try {
-      final originalBytes = await imageFile.readAsBytes();
-      final decoded = await decodeImageBytes(originalBytes);
-
       final baked = img.bakeOrientation(decoded);
       final normalizedInput = await _writeBlurImage(
         baked,

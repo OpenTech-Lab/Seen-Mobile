@@ -6,7 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:mobile/services/image_decoding.dart';
 
-/// Thrown when a photo could not be turned into a copy that is safe to upload.
+/// Thrown when the copy of a photo that is safe to upload could not be made.
 class MediaProcessingException implements Exception {
   const MediaProcessingException(this.cause);
 
@@ -26,6 +26,16 @@ class MediaProcessingService {
     required Future<Directory> Function() tempDirLoader,
   }) => MediaProcessingService._(mediaDirLoader: tempDirLoader);
 
+  static const _videoExtensions = [
+    '.mp4',
+    '.mov',
+    '.m4v',
+    '.webm',
+    '.3gp',
+    '.avi',
+    '.mkv',
+  ];
+
   static const uploadImageMaxDimension = 1600;
   static const uploadImageQualityCandidates = [82, 72, 62];
 
@@ -39,10 +49,7 @@ class MediaProcessingService {
   bool isVideoPath(String path, {String? mimeType}) {
     if (mimeType?.startsWith('video/') == true) return true;
     final lower = path.toLowerCase();
-    return lower.endsWith('.mp4') ||
-        lower.endsWith('.mov') ||
-        lower.endsWith('.avi') ||
-        lower.endsWith('.mkv');
+    return _videoExtensions.any(lower.endsWith);
   }
 
   /// Re-encodes a photo for upload.
@@ -51,14 +58,15 @@ class MediaProcessingService {
   /// carry hidden metadata such as the exact GPS position, and only the
   /// re-encoded copy is free of it.
   Future<File> _optimizeImage(File file) async {
+    final decoded = await decodePhoto(file);
     try {
-      final decoded = await decodeImageBytes(await file.readAsBytes());
       final resized = _resizeToFit(
         img.bakeOrientation(decoded),
         uploadImageMaxDimension,
       )..exif = img.ExifData();
       final encoded = uploadImageQualityCandidates
-          .map((quality) => img.encodeJpg(resized, quality: quality))
+          // The encoder blends transparency into the image it is given.
+          .map((quality) => img.encodeJpg(resized.clone(), quality: quality))
           .reduce((best, next) => next.length < best.length ? next : best);
 
       final baseDir = await _mediaDirLoader();

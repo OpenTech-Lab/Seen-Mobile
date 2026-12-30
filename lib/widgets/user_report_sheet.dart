@@ -48,7 +48,10 @@ class _UserReportSheetState extends State<UserReportSheet> {
       final details = _detailsController.text.trim();
       await widget.onSubmit(_selectedReason, details.isEmpty ? null : details);
       if (mounted && widget.closeOnSuccess) {
-        Navigator.of(context).pop(true);
+        // Dismissed while sending: popping now would close the screen below.
+        if (ModalRoute.of(context)?.isCurrent ?? false) {
+          Navigator.of(context).pop(true);
+        }
       } else if (mounted) {
         setState(() => _isSubmitting = false);
       }
@@ -89,7 +92,10 @@ class _UserReportSheetState extends State<UserReportSheet> {
                 ),
               ),
             ),
-            Text(widget.title ?? l10n.reportUserTitle, style: SpotType.subheading),
+            Text(
+              widget.title ?? l10n.reportUserTitle,
+              style: SpotType.subheading,
+            ),
             const SizedBox(height: SpotSpacing.xs),
             Text(
               widget.subtitle ?? l10n.reportUserSubtitle,

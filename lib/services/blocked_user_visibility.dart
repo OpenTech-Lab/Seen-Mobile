@@ -17,17 +17,32 @@ List<MediaPost> filterPostsByBlockedAuthors(
 
 /// Drops posts by [hiddenAuthors] (blocked or muted) and posts whose id is in
 /// [hiddenPostIds] (reported by this user).
+///
+/// Answers below a hidden post are dropped too. Lists build their rows from the
+/// result, and without its parent an answer would look like a thread of its own.
+/// Inside an open thread, `visibleThreadEntries` keeps those answers.
 List<MediaPost> filterHiddenPosts(
   Iterable<MediaPost> posts, {
   required Set<String> hiddenAuthors,
   required Set<String> hiddenPostIds,
-}) => posts
-    .where(
-      (post) =>
-          !hiddenAuthors.contains(post.pubkey) &&
-          !hiddenPostIds.contains(post.nostrEventId),
-    )
-    .toList(growable: false);
+}) {
+  final byId = {for (final post in posts) post.nostrEventId: post};
+
+  bool isVisible(MediaPost post) {
+    final visited = <String>{};
+    MediaPost? current = post;
+    while (current != null && visited.add(current.nostrEventId)) {
+      if (hiddenAuthors.contains(current.pubkey) ||
+          hiddenPostIds.contains(current.nostrEventId)) {
+        return false;
+      }
+      current = byId[current.replyToId];
+    }
+    return true;
+  }
+
+  return posts.where(isVisible).toList(growable: false);
+}
 
 /// Applies [filterHiddenPosts] inside each event and drops the events that have
 /// nothing left to show. Trust and witness signals describe the event for the

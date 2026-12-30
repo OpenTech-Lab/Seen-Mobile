@@ -441,5 +441,7 @@
   "videoFacesNotBlurredBody": "「顔をぼかす」は写真にのみ対応しています。動画に映っている人は特定される可能性があります。",
   "postAnywayButton": "このまま投稿",
   "photoNotReadableTitle": "この写真を読み込めませんでした",
-  "photoNotReadableBody": "投稿は行われていません。写真を削除するか、別の写真を選んでください。"
+  "photoNotReadableBody": "投稿は行われていません。写真を削除するか、別の写真を選んでください。",
+  "photoNotPreparedTitle": "この写真を準備できませんでした",
+  "photoNotPreparedBody": "投稿は行われていません。端末の空き容量を確認して、もう一度お試しください。"
 }

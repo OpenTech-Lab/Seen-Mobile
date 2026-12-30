@@ -15,6 +15,7 @@ import 'package:mobile/models/wallet_model.dart';
 import 'package:mobile/services/cache_manager.dart';
 import 'package:mobile/services/camera_service.dart';
 import 'package:mobile/services/cdn_media_service.dart';
+import 'package:mobile/services/image_decoding.dart';
 import 'package:mobile/services/media_processing_service.dart';
 import 'package:mobile/services/post_media_preparation_service.dart';
 import 'package:mobile/services/post_publish_service.dart';
@@ -469,11 +470,18 @@ class _PostComposerSheetState extends State<PostComposerSheet> {
             body: l10n.faceBlurFailedBody,
           ),
         );
-      } else if (e is MediaProcessingException) {
+      } else if (e is UnreadablePhotoException) {
         unawaited(
           _showNotPosted(
             title: l10n.photoNotReadableTitle,
             body: l10n.photoNotReadableBody,
+          ),
+        );
+      } else if (e is MediaProcessingException) {
+        unawaited(
+          _showNotPosted(
+            title: l10n.photoNotPreparedTitle,
+            body: l10n.photoNotPreparedBody,
           ),
         );
       } else if (e is MissingCategoryTagError) {
@@ -1215,13 +1223,8 @@ class _MediaStrip extends StatelessWidget {
   final List<XFile> files;
   final void Function(int) onRemove;
 
-  static bool _isVideo(String path) {
-    final p = path.toLowerCase();
-    return p.endsWith('.mp4') ||
-        p.endsWith('.mov') ||
-        p.endsWith('.avi') ||
-        p.endsWith('.mkv');
-  }
+  static bool _isVideo(String path) =>
+      MediaProcessingService.instance.isVideoPath(path);
 
   @override
   Widget build(BuildContext context) {
