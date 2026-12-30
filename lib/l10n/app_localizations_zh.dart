@@ -989,10 +989,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get unblockUser => '解除封鎖';
 
   @override
-  String get blockedUsersTitle => '已封鎖的用戶';
+  String get blockedUsersTitle => '已封鎖與靜音的用戶';
 
   @override
-  String get blockedUsersEmpty => '您尚未封鎖任何人。';
+  String get blockedUsersEmpty => '您尚未封鎖或靜音任何人。';
 
   @override
   String get blockedUsersUnblockButton => '解除封鎖';
@@ -1306,6 +1306,36 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get reportReasonOther => '其他';
+
+  @override
+  String get reportPostTitle => '檢舉此貼文';
+
+  @override
+  String get reportPostSubtitle => '請告訴管理員此貼文的問題。檢舉後，您將不會再看到它。';
+
+  @override
+  String get reportSendFailed => '檢舉未送出。請檢查網路連線後再試一次。';
+
+  @override
+  String get faceBlurFailedTitle => '無法模糊臉孔';
+
+  @override
+  String get faceBlurFailedBody => '貼文尚未發布。請改用其他照片，或關閉「模糊臉孔」以原樣發布。';
+
+  @override
+  String get videoFacesNotBlurredTitle => '影片中的臉孔不會模糊';
+
+  @override
+  String get videoFacesNotBlurredBody => '「模糊臉孔」僅適用於照片。影片中的人可能會被認出。';
+
+  @override
+  String get postAnywayButton => '仍要發布';
+
+  @override
+  String get photoNotReadableTitle => '無法讀取此照片';
+
+  @override
+  String get photoNotReadableBody => '貼文尚未發布。請移除此照片或選擇其他照片。';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -2293,10 +2323,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get unblockUser => '解除封鎖';
 
   @override
-  String get blockedUsersTitle => '已封鎖的用戶';
+  String get blockedUsersTitle => '已封鎖與靜音的用戶';
 
   @override
-  String get blockedUsersEmpty => '您尚未封鎖任何人。';
+  String get blockedUsersEmpty => '您尚未封鎖或靜音任何人。';
 
   @override
   String get blockedUsersUnblockButton => '解除封鎖';
@@ -2610,4 +2640,34 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get reportReasonOther => '其他';
+
+  @override
+  String get reportPostTitle => '檢舉此貼文';
+
+  @override
+  String get reportPostSubtitle => '請告訴管理員此貼文的問題。檢舉後，您將不會再看到它。';
+
+  @override
+  String get reportSendFailed => '檢舉未送出。請檢查網路連線後再試一次。';
+
+  @override
+  String get faceBlurFailedTitle => '無法模糊臉孔';
+
+  @override
+  String get faceBlurFailedBody => '貼文尚未發布。請改用其他照片，或關閉「模糊臉孔」以原樣發布。';
+
+  @override
+  String get videoFacesNotBlurredTitle => '影片中的臉孔不會模糊';
+
+  @override
+  String get videoFacesNotBlurredBody => '「模糊臉孔」僅適用於照片。影片中的人可能會被認出。';
+
+  @override
+  String get postAnywayButton => '仍要發布';
+
+  @override
+  String get photoNotReadableTitle => '無法讀取此照片';
+
+  @override
+  String get photoNotReadableBody => '貼文尚未發布。請移除此照片或選擇其他照片。';
 }

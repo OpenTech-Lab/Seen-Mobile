@@ -418,25 +418,6 @@ class ProfileScreenState extends State<ProfileScreen>
     }
   }
 
-  Future<void> _reportPost(MediaPost post) async {
-    final l10n = AppLocalizations.of(context)!;
-    try {
-      await MetadataService.instance.reportContent(
-        postId: post.nostrEventId,
-        contentHash: post.contentHash,
-        reason: 'harmful',
-        wallet: widget.wallet,
-      );
-      // Also block locally so it disappears from this user's feed
-      setState(() => _posts = _posts.where((p) => p.id != post.id).toList());
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(l10n.reportedContentHidden)));
-      }
-    } catch (_) {}
-  }
-
   Future<void> _openSettings() async {
     final nextWallet = await Navigator.of(context).push<WalletModel>(
       MaterialPageRoute(builder: (_) => SettingsScreen(wallet: widget.wallet)),
@@ -631,10 +612,7 @@ class ProfileScreenState extends State<ProfileScreen>
           await CdnMediaService.instance.ensureUploadedToCdn(
             contentHash: avatarContentHash,
             filePath: optimized.path,
-            contentType: _profileImageContentType(
-              optimized.path,
-              mimeType: selectedAvatar.mimeType,
-            ),
+            contentType: 'image/jpeg',
             signPayload: (message) async => PresignAuth(
               pubkey: widget.wallet.publicKeyHex,
               signature: WalletService.signMessage(
@@ -709,14 +687,6 @@ class ProfileScreenState extends State<ProfileScreen>
       return l10n.avatarNotUpdatedTimeSync;
     }
     return l10n.avatarNotUpdated;
-  }
-
-  String _profileImageContentType(String path, {String? mimeType}) {
-    if (mimeType?.startsWith('image/') == true) return mimeType!;
-    final lower = path.toLowerCase();
-    if (lower.endsWith('.png')) return 'image/png';
-    if (lower.endsWith('.webp')) return 'image/webp';
-    return 'image/jpeg';
   }
 
   @override
@@ -862,7 +832,6 @@ class ProfileScreenState extends State<ProfileScreen>
                               replyToPost: post,
                             ),
                       onDelete: () => _deletePost(post),
-                      onReport: () => _reportPost(post),
                       onLike: post.isPendingRetry
                           ? null
                           : () => _toggleLike(post),

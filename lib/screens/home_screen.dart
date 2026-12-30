@@ -16,6 +16,7 @@ import 'package:mobile/screens/discover_screen.dart';
 import 'package:mobile/screens/feed_screen.dart';
 import 'package:mobile/screens/post_composer_screen.dart';
 import 'package:mobile/screens/profile_screen.dart';
+import 'package:mobile/services/blocked_user_visibility.dart';
 import 'package:mobile/services/follow_service.dart';
 import 'package:mobile/services/identity_vault_service.dart';
 import 'package:mobile/theme/spot_theme.dart';
@@ -482,7 +483,11 @@ class _EventsListTabState extends State<_EventsListTab>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final events = widget.eventRepo.getAllEvents();
+    final events = filterHiddenEvents(
+      widget.eventRepo.getAllEvents(),
+      hiddenAuthors: FollowService.instance.hiddenAuthors,
+      hiddenPostIds: FollowService.instance.hiddenPostIds,
+    );
     final followedEvents = _followReady
         ? eventsForFollowedTags(
             events: events,

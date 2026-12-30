@@ -47,6 +47,47 @@ void main() {
     );
   });
 
+  test('optimizeForUpload removes the GPS position from photos', () async {
+    final tempDir = await Directory.systemTemp.createTemp('spot-media-gps-');
+    addTearDown(() => tempDir.delete(recursive: true));
+
+    // One large photo, and one so small that re-encoding does not shrink it.
+    for (final (width, quality) in [(2000, 95), (16, 1)]) {
+      final image = img.Image(width: width, height: 16);
+      image.exif.gpsIfd.setGpsLocation(latitude: 35.6812, longitude: 139.7671);
+      final source = File('${tempDir.path}/gps_$width.jpg');
+      await source.writeAsBytes(img.encodeJpg(image, quality: quality));
+      expect(
+        img.decodeImage(await source.readAsBytes())!.exif.gpsIfd.isEmpty,
+        isFalse,
+      );
+
+      final optimized = await MediaProcessingService.forTesting(
+        tempDirLoader: () async => tempDir,
+      ).optimizeForUpload(source, isVideo: false);
+
+      expect(
+        img.decodeImage(await optimized.readAsBytes())!.exif.gpsIfd.isEmpty,
+        isTrue,
+      );
+    }
+  });
+
+  test('optimizeForUpload refuses a photo it cannot read', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final tempDir = await Directory.systemTemp.createTemp('spot-media-bad-');
+    addTearDown(() => tempDir.delete(recursive: true));
+    final source = File('${tempDir.path}/bad.heic');
+    await source.writeAsBytes(const [1, 2, 3]);
+
+    await expectLater(
+      MediaProcessingService.forTesting(
+        tempDirLoader: () async => tempDir,
+      ).optimizeForUpload(source, isVideo: false),
+      throwsA(isA<MediaProcessingException>()),
+    );
+  });
+
   test('optimizeForUpload keeps videos unchanged', () async {
     final tempDir = await Directory.systemTemp.createTemp(
       'spot-media-processing-video-',

@@ -105,7 +105,54 @@ void main() {
       final result = await service.applyFaceBlur(source);
       expect(result.path, source.path);
     });
+
+    test('throws instead of returning the original when it fails', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final tempDir = await Directory.systemTemp.createTemp(
+        'spot_face_blur_fail',
+      );
+      addTearDown(() => tempDir.delete(recursive: true));
+      final photo = File('${tempDir.path}/photo.jpg');
+      await photo.writeAsBytes(
+        img.encodeJpg(img.Image(width: 24, height: 24)),
+        flush: true,
+      );
+      final unreadable = File('${tempDir.path}/unreadable.jpg');
+      await unreadable.writeAsBytes(const [1, 2, 3], flush: true);
+
+      final detectorFails = CameraService.forTesting(
+        faceRegionDetector: const _FailingFaceRegionDetector(),
+        blurDirectoryLoader: () async => tempDir,
+      );
+      final cannotSave = CameraService.forTesting(
+        faceRegionDetector: _FakeFaceRegionDetector(const [
+          Rect.fromLTWH(4, 4, 8, 8),
+        ]),
+        blurDirectoryLoader: () async =>
+            throw const FileSystemException('full'),
+      );
+
+      for (final (service, file) in [
+        (detectorFails, photo),
+        (cannotSave, photo),
+        (detectorFails, unreadable),
+        (detectorFails, File('${tempDir.path}/missing.jpg')),
+      ]) {
+        await expectLater(
+          service.applyFaceBlur(file),
+          throwsA(isA<FaceBlurException>()),
+        );
+      }
+    });
   });
+}
+
+class _FailingFaceRegionDetector implements FaceRegionDetector {
+  const _FailingFaceRegionDetector();
+
+  @override
+  Future<List<Rect>> detectFaces(File imageFile) async =>
+      throw StateError('ML Kit unavailable');
 }
 
 class _FakeFaceRegionDetector implements FaceRegionDetector {

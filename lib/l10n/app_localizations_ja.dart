@@ -999,10 +999,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get unblockUser => 'ブロックを解除';
 
   @override
-  String get blockedUsersTitle => 'ブロックしたユーザー';
+  String get blockedUsersTitle => 'ブロック・ミュートしたユーザー';
 
   @override
-  String get blockedUsersEmpty => 'ブロックしているユーザーはいません。';
+  String get blockedUsersEmpty => 'ブロックまたはミュートしているユーザーはいません。';
 
   @override
   String get blockedUsersUnblockButton => '解除';
@@ -1323,4 +1323,37 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get reportReasonOther => 'その他';
+
+  @override
+  String get reportPostTitle => 'この投稿を報告';
+
+  @override
+  String get reportPostSubtitle =>
+      'この投稿の問題をモデレーターに知らせてください。報告後、あなたの画面では非表示になります。';
+
+  @override
+  String get reportSendFailed => '報告を送信できませんでした。接続を確認して、もう一度お試しください。';
+
+  @override
+  String get faceBlurFailedTitle => '顔をぼかせませんでした';
+
+  @override
+  String get faceBlurFailedBody =>
+      '投稿は行われていません。別の写真を使うか、そのまま投稿する場合は「顔をぼかす」をオフにしてください。';
+
+  @override
+  String get videoFacesNotBlurredTitle => '動画内の顔はぼかされません';
+
+  @override
+  String get videoFacesNotBlurredBody =>
+      '「顔をぼかす」は写真にのみ対応しています。動画に映っている人は特定される可能性があります。';
+
+  @override
+  String get postAnywayButton => 'このまま投稿';
+
+  @override
+  String get photoNotReadableTitle => 'この写真を読み込めませんでした';
+
+  @override
+  String get photoNotReadableBody => '投稿は行われていません。写真を削除するか、別の写真を選んでください。';
 }

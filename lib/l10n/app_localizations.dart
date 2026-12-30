@@ -1964,13 +1964,13 @@ abstract class AppLocalizations {
   /// No description provided for @blockedUsersTitle.
   ///
   /// In en, this message translates to:
-  /// **'Blocked Users'**
+  /// **'Blocked and muted users'**
   String get blockedUsersTitle;
 
   /// No description provided for @blockedUsersEmpty.
   ///
   /// In en, this message translates to:
-  /// **'You haven\'t blocked anyone.'**
+  /// **'You haven\'t blocked or muted anyone.'**
   String get blockedUsersEmpty;
 
   /// No description provided for @blockedUsersUnblockButton.
@@ -2536,6 +2536,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Other'**
   String get reportReasonOther;
+
+  /// No description provided for @reportPostTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Report this post'**
+  String get reportPostTitle;
+
+  /// No description provided for @reportPostSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell moderators what is wrong with this post. It will be hidden for you.'**
+  String get reportPostSubtitle;
+
+  /// No description provided for @reportSendFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The report was not sent. Check your connection and try again.'**
+  String get reportSendFailed;
+
+  /// No description provided for @faceBlurFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Faces could not be blurred'**
+  String get faceBlurFailedTitle;
+
+  /// No description provided for @faceBlurFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was posted. Try another photo, or turn off Blur faces to post it as it is.'**
+  String get faceBlurFailedBody;
+
+  /// No description provided for @videoFacesNotBlurredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Faces in videos are not blurred'**
+  String get videoFacesNotBlurredTitle;
+
+  /// No description provided for @videoFacesNotBlurredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Blur faces only works on photos. Anyone in your video can be recognized.'**
+  String get videoFacesNotBlurredBody;
+
+  /// No description provided for @postAnywayButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Post anyway'**
+  String get postAnywayButton;
+
+  /// No description provided for @photoNotReadableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This photo could not be read'**
+  String get photoNotReadableTitle;
+
+  /// No description provided for @photoNotReadableBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was posted. Remove the photo or choose another one.'**
+  String get photoNotReadableBody;
 }
 
 class _AppLocalizationsDelegate

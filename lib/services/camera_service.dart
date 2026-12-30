@@ -9,6 +9,7 @@ import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'package:mobile/services/image_decoding.dart';
 import 'package:mobile/services/location_service.dart';
 
 /// GPS snapshot captured at the exact moment of media capture.
@@ -28,6 +29,16 @@ class GpsLock {
   @override
   String toString() =>
       'GpsLock(lat: $latitude, lon: $longitude, accuracy: ${accuracy}m, at: $timestamp)';
+}
+
+/// Thrown when faces in a photo could not be looked for or blurred.
+class FaceBlurException implements Exception {
+  const FaceBlurException(this.cause);
+
+  final Object cause;
+
+  @override
+  String toString() => 'FaceBlurException: $cause';
 }
 
 abstract class FaceRegionDetector {
@@ -145,13 +156,14 @@ class CameraService {
   // ── Face blur ─────────────────────────────────────────────────────────────
 
   /// Applies on-device face blurring to [imageFile] for Danger Mode photos.
+  ///
+  /// Returns [imageFile] itself only when it was checked and no face was found.
+  /// Throws [FaceBlurException] when the check or the blur could not be done, so
+  /// that a photo the person asked to protect is never published as it is.
   Future<File> applyFaceBlur(File imageFile) async {
-    if (!imageFile.existsSync()) return imageFile;
-
     try {
       final originalBytes = await imageFile.readAsBytes();
-      final decoded = img.decodeImage(originalBytes);
-      if (decoded == null) return imageFile;
+      final decoded = await decodeImageBytes(originalBytes);
 
       final baked = img.bakeOrientation(decoded);
       final normalizedInput = await _writeBlurImage(
@@ -173,7 +185,7 @@ class CameraService {
           _blurFaceRegion(baked, bounds);
         }
 
-        return _writeBlurImage(
+        return await _writeBlurImage(
           baked,
           originalPath: imageFile.path,
           suffix: 'faces_blurred',
@@ -184,10 +196,8 @@ class CameraService {
           await normalizedInput.delete();
         }
       }
-    } catch (_) {
-      // Danger Mode blur is best-effort here; if ML Kit fails unexpectedly,
-      // keep the publish flow from crashing and return the source image.
-      return imageFile;
+    } catch (error, stackTrace) {
+      Error.throwWithStackTrace(FaceBlurException(error), stackTrace);
     }
   }
 

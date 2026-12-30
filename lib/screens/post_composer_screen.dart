@@ -234,6 +234,7 @@ class _PostComposerSheetState extends State<PostComposerSheet> {
       _tagFocus.requestFocus();
       return;
     }
+    if (!await _confirmUnblurredVideos() || !mounted) return;
     final declaration = await _showPostDeclaration();
     if (declaration == null) return;
     _isAiGenerated = declaration.isAiGenerated;
@@ -241,6 +242,57 @@ class _PostComposerSheetState extends State<PostComposerSheet> {
     await _publish(
       isAiGenerated: declaration.isAiGenerated,
       sourceType: declaration.sourceType,
+    );
+  }
+
+  bool _isVideo(XFile file) => MediaProcessingService.instance.isVideoPath(
+    file.path,
+    mimeType: file.mimeType,
+  );
+
+  /// Face blur only covers photos, so ask before posting a video with it on.
+  Future<bool> _confirmUnblurredVideos() async {
+    if (!_isDangerMode || !_mediaFiles.any(_isVideo)) return true;
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.videoFacesNotBlurredTitle, style: SpotType.subheading),
+        content: Text(
+          l10n.videoFacesNotBlurredBody,
+          style: SpotType.bodySecondary,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.cancelAction),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.postAnywayButton),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
+  }
+
+  Future<void> _showNotPosted({
+    required String title,
+    required String body,
+  }) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title, style: SpotType.subheading),
+        content: Text(body, style: SpotType.bodySecondary),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(MaterialLocalizations.of(ctx).okButtonLabel),
+          ),
+        ],
+      ),
     );
   }
 
@@ -296,10 +348,7 @@ class _PostComposerSheetState extends State<PostComposerSheet> {
             _mediaFiles.map(
               (xfile) => PostMediaAsset(
                 file: File(xfile.path),
-                isVideo: MediaProcessingService.instance.isVideoPath(
-                  xfile.path,
-                  mimeType: xfile.mimeType,
-                ),
+                isVideo: _isVideo(xfile),
               ),
             ),
             blurFaces: _isDangerMode,
@@ -413,7 +462,21 @@ class _PostComposerSheetState extends State<PostComposerSheet> {
     } catch (e) {
       if (!mounted) return;
       Navigator.of(context).pop(); // overlay
-      if (e is MissingCategoryTagError) {
+      if (e is FaceBlurException) {
+        unawaited(
+          _showNotPosted(
+            title: l10n.faceBlurFailedTitle,
+            body: l10n.faceBlurFailedBody,
+          ),
+        );
+      } else if (e is MediaProcessingException) {
+        unawaited(
+          _showNotPosted(
+            title: l10n.photoNotReadableTitle,
+            body: l10n.photoNotReadableBody,
+          ),
+        );
+      } else if (e is MissingCategoryTagError) {
         _showSnack(e.message);
       } else if (e is PublishDeniedError) {
         _showSnack(e.message);

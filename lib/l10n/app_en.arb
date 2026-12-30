@@ -1003,10 +1003,10 @@
   "unblockUser": "Unblock user",
   "@unblockUser": {},
 
-  "blockedUsersTitle": "Blocked Users",
+  "blockedUsersTitle": "Blocked and muted users",
   "@blockedUsersTitle": {},
 
-  "blockedUsersEmpty": "You haven't blocked anyone.",
+  "blockedUsersEmpty": "You haven't blocked or muted anyone.",
   "@blockedUsersEmpty": {},
 
   "blockedUsersUnblockButton": "Unblock",
@@ -1334,5 +1334,35 @@
   "@reportReasonImpersonation": {},
 
   "reportReasonOther": "Other",
-  "@reportReasonOther": {}
+  "@reportReasonOther": {},
+
+  "reportPostTitle": "Report this post",
+  "@reportPostTitle": {},
+
+  "reportPostSubtitle": "Tell moderators what is wrong with this post. It will be hidden for you.",
+  "@reportPostSubtitle": {},
+
+  "reportSendFailed": "The report was not sent. Check your connection and try again.",
+  "@reportSendFailed": {},
+
+  "faceBlurFailedTitle": "Faces could not be blurred",
+  "@faceBlurFailedTitle": {},
+
+  "faceBlurFailedBody": "Nothing was posted. Try another photo, or turn off Blur faces to post it as it is.",
+  "@faceBlurFailedBody": {},
+
+  "videoFacesNotBlurredTitle": "Faces in videos are not blurred",
+  "@videoFacesNotBlurredTitle": {},
+
+  "videoFacesNotBlurredBody": "Blur faces only works on photos. Anyone in your video can be recognized.",
+  "@videoFacesNotBlurredBody": {},
+
+  "postAnywayButton": "Post anyway",
+  "@postAnywayButton": {},
+
+  "photoNotReadableTitle": "This photo could not be read",
+  "@photoNotReadableTitle": {},
+
+  "photoNotReadableBody": "Nothing was posted. Remove the photo or choose another one.",
+  "@photoNotReadableBody": {}
 }

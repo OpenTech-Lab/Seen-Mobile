@@ -18,6 +18,7 @@ class BlockedUsersScreen extends StatefulWidget {
 
 class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
   List<String> _blocked = [];
+  List<String> _muted = [];
   StreamSubscription<void>? _sub;
 
   @override
@@ -38,6 +39,7 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
   void _reload() {
     setState(() {
       _blocked = FollowService.instance.blocked;
+      _muted = FollowService.instance.mutedOnly;
     });
   }
 
@@ -86,7 +88,7 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
       ),
       body: SafeArea(
         child:
-            _blocked.isEmpty
+            _blocked.isEmpty && _muted.isEmpty
                 ? Center(
                   child: Text(
                     l10n.blockedUsersEmpty,
@@ -98,12 +100,24 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
                   padding: const EdgeInsets.symmetric(
                     vertical: SpotSpacing.md,
                   ),
-                  itemCount: _blocked.length,
+                  itemCount: _blocked.length + _muted.length,
                   separatorBuilder: (context, i) => const Divider(height: 1),
                   itemBuilder: (context, index) {
+                    if (index >= _blocked.length) {
+                      final pubkey = _muted[index - _blocked.length];
+                      return _BlockedUserTile(
+                        key: ValueKey('muted-$pubkey'),
+                        pubkey: pubkey,
+                        actionLabel: l10n.unmuteUser,
+                        onUnblock:
+                            () => FollowService.instance.unmute(pubkey),
+                      );
+                    }
                     final pubkey = _blocked[index];
                     return _BlockedUserTile(
+                      key: ValueKey('blocked-$pubkey'),
                       pubkey: pubkey,
+                      actionLabel: l10n.blockedUsersUnblockButton,
                       onUnblock: () => _confirmUnblock(context, pubkey),
                     );
                   },
@@ -114,9 +128,15 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
 }
 
 class _BlockedUserTile extends StatefulWidget {
-  const _BlockedUserTile({required this.pubkey, required this.onUnblock});
+  const _BlockedUserTile({
+    super.key,
+    required this.pubkey,
+    required this.actionLabel,
+    required this.onUnblock,
+  });
 
   final String pubkey;
+  final String actionLabel;
   final VoidCallback onUnblock;
 
   @override
@@ -148,7 +168,6 @@ class _BlockedUserTileState extends State<_BlockedUserTile> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(
         horizontal: SpotSpacing.xxl,
@@ -171,7 +190,7 @@ class _BlockedUserTileState extends State<_BlockedUserTile> {
           foregroundColor: SpotColors.accent,
           textStyle: SpotType.bodySecondary,
         ),
-        child: Text(l10n.blockedUsersUnblockButton),
+        child: Text(widget.actionLabel),
       ),
     );
   }
