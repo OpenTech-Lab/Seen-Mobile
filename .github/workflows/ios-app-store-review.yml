@@ -1,0 +1,46 @@
+name: (Release)Submit to App Store review
+
+# Submits the build that ios-release.yml already uploaded to TestFlight. The
+# version and build number come from pubspec.yaml. Approval does not publish the
+# app: someone still presses Release in App Store Connect.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'check only reads the current state; submit sends the build to Apple'
+        type: choice
+        options: [check, submit]
+        default: check
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-store-review
+  cancel-in-progress: false
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BUNDLE_GEMFILE: ${{ github.workspace }}/ios/Gemfile
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Ruby and Fastlane
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.2'
+          bundler-cache: true
+
+      - name: Check or submit
+        working-directory: ios
+        env:
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_PRIVATE_KEY_BASE64: ${{ secrets.APPLE_API_PRIVATE_KEY_BASE64 }}
+          SUBMIT: ${{ inputs.mode == 'submit' }}
+        run: bundle exec fastlane app_store_review submit:"$SUBMIT"

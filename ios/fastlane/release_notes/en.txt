@@ -1,0 +1,5 @@
+• Deleted posts stay deleted.
+• Photos no longer keep their exact GPS position when you post them.
+• If face blur fails, the photo is not posted.
+• Muted and blocked people are hidden in more places, and reported posts stay hidden.
+• You can choose a reason when you report a post.
