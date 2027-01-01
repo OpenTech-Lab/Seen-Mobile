@@ -211,4 +211,82 @@ platform :ios do
       )
     end
   end
+
+  desc "Check or submit an uploaded TestFlight build for App Store review"
+  # submit:false only reads and prints what App Store Connect holds.
+  lane :app_store_review do |options|
+    submit = options[:submit].to_s == "true"
+
+    version_line = File.foreach(File.expand_path("../../pubspec.yaml", __dir__)).find { |line| line.start_with?("version:") }
+    version_name, build_number = version_line.to_s.sub("version:", "").strip.split("+", 2)
+    if version_name.to_s.empty? || build_number.to_s.empty?
+      UI.user_error!("pubspec.yaml version must look like x.y.z+n, got #{version_line.inspect}")
+    end
+
+    api_key = app_store_connect_api_key(
+      key_id:      ENV.fetch("APPLE_API_KEY_ID"),
+      issuer_id:   ENV.fetch("APPLE_API_ISSUER_ID"),
+      key_content: ENV.fetch("APPLE_API_PRIVATE_KEY_BASE64"),
+      is_key_content_base64: true,
+      duration:    1200,
+      in_house:    false,
+    )
+
+    app_identifier = CredentialsManager::AppfileConfig.try_fetch_value(:app_identifier)
+    app = Spaceship::ConnectAPI::App.find(app_identifier)
+    UI.user_error!("App #{app_identifier} was not found in App Store Connect") unless app
+
+    live = app.get_live_app_store_version
+    draft = app.get_edit_app_store_version
+    build = Spaceship::ConnectAPI::Build.all(app_id: app.id, version: version_name, build_number: build_number).first
+
+    UI.message("Live on the App Store: #{live ? live.version_string : 'nothing yet'}")
+    UI.message("Open version: #{draft ? "#{draft.version_string} (#{draft.app_version_state})" : 'none'}")
+    UI.message("Build #{version_name} (#{build_number}): #{build ? build.processing_state : 'not found'}")
+    (draft || live)&.get_app_store_version_localizations&.each do |localization|
+      missing = %w[description keywords support_url].select { |field| localization.public_send(field).to_s.empty? }
+      screenshots = localization.get_app_screenshot_sets.sum { |set| (set.app_screenshots || []).length }
+      UI.message("Language #{localization.locale}: #{screenshots} screenshots, missing: #{missing.empty? ? 'nothing' : missing.join(', ')}")
+    end
+
+    UI.user_error!("Build #{version_name} (#{build_number}) is not ready in App Store Connect") unless build&.processing_state == "VALID"
+    states = Spaceship::ConnectAPI::AppStoreVersion::AppVersionState
+    if draft && draft.app_version_state == states::WAITING_FOR_REVIEW
+      UI.user_error!("Version #{draft.version_string} is already waiting for review")
+    end
+
+    unless submit
+      UI.success("Check finished. Nothing was changed.")
+      next
+    end
+
+    app.ensure_version!(version_name, platform: Spaceship::ConnectAPI::Platform::IOS)
+    version = app.get_edit_app_store_version
+    UI.user_error!("Could not open version #{version_name} in App Store Connect") unless version&.version_string == version_name
+
+    # Approval must not publish the app by itself.
+    version.update(attributes: { releaseType: Spaceship::ConnectAPI::AppStoreVersion::ReleaseType::MANUAL })
+
+    # Apple rejects "What's New" on an app's first version.
+    if live
+      notes = Dir[File.join(__dir__, "release_notes", "*.txt")].to_h { |path| [File.basename(path, ".txt"), File.read(path).strip] }
+      version.get_app_store_version_localizations.each do |localization|
+        language = localization.locale.split("-").first
+        text = notes[localization.locale] || notes[language] || notes.fetch("en")
+        localization.update(attributes: { whatsNew: text })
+      end
+    end
+
+    upload_to_app_store(
+      api_key: api_key,
+      app_version: version_name,
+      build_number: build_number,
+      skip_binary_upload: true,
+      skip_metadata: true,
+      skip_screenshots: true,
+      submit_for_review: true,
+      precheck_include_in_app_purchases: false,
+      force: true,
+    )
+  end
 end
