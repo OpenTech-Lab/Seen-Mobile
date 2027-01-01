@@ -24,14 +24,27 @@ void main() {
     expect(isDeleteAlreadyGoneError(error), isFalse);
   });
 
-  test('buildSoftDeletePostParams keeps non-empty delete inputs', () {
+  test('buildSoftDeletePostParams sends only the id for a server post', () {
     const postId = '123e4567-e89b-12d3-a456-426614174000';
     final params = buildSoftDeletePostParams(
       requestedPostId: postId,
       contentHash: 'hash-1',
     );
 
-    expect(params, {'p_requested_post_id': postId, 'p_content_hash': 'hash-1'});
+    // The hash could match another post that uses the same photo.
+    expect(params, {'p_requested_post_id': postId});
+  });
+
+  test('buildSoftDeletePostParams keeps the hash for a local-only id', () {
+    final params = buildSoftDeletePostParams(
+      requestedPostId: 'hash-1',
+      contentHash: 'hash-1',
+    );
+
+    expect(params, {
+      'p_requested_post_id': 'hash-1',
+      'p_content_hash': 'hash-1',
+    });
   });
 
   test('buildSoftDeletePostParams drops empty values after trimming', () {

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:mobile/models/media_post.dart';
+import 'package:mobile/services/deleted_posts.dart';
 
 /// Persists locally-seen posts so feed metadata survives app reloads even
 /// before remote metadata sync repopulates the same events from history.
@@ -125,8 +126,13 @@ class LocalPostStore {
     });
   }
 
+  /// Removes [target] and any local variant of it saved before publishing.
+  ///
+  /// Such a variant uses its content hash as its id. Other published posts that
+  /// merely share the same photo are separate posts and are kept.
   Future<void> removeMatchingPost(MediaPost target) async {
     final contentHashes = target.contentHashes.toSet();
+    final targetIsLocalVariant = contentHashes.contains(target.id);
     if (_writesPaused) return;
     await _enqueue(() async {
       if (_writesPaused) return;
@@ -135,7 +141,8 @@ class LocalPostStore {
         (post) =>
             post.id == target.id ||
             post.nostrEventId == target.nostrEventId ||
-            post.contentHashes.any(contentHashes.contains),
+            ((targetIsLocalVariant || contentHashes.contains(post.id)) &&
+                post.contentHashes.any(contentHashes.contains)),
       );
       await _writePosts(posts);
     });
@@ -213,8 +220,9 @@ class LocalPostStore {
   }
 
   Future<void> _writePosts(Iterable<MediaPost> posts) async {
-    final sorted = posts.toList()
-      ..sort((a, b) => b.capturedAt.compareTo(a.capturedAt));
+    final sorted =
+        posts.where((post) => !DeletedPosts.instance.contains(post)).toList()
+          ..sort((a, b) => b.capturedAt.compareTo(a.capturedAt));
     final file = await _storeFile;
     await file.writeAsString(
       jsonEncode(sorted.map((post) => post.toJson()).toList()),

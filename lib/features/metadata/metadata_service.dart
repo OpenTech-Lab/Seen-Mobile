@@ -33,6 +33,17 @@ bool isMissingProfilePrivateTableError(PostgrestException error) {
   return isMissingRelation && message.contains('profile_private');
 }
 
+final _uuidPattern = RegExp(
+  r'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$',
+  caseSensitive: false,
+);
+
+/// Builds the `soft_delete_post` arguments.
+///
+/// The server falls back to the content hash when the id matches nothing. That
+/// is only wanted for local posts that never learned their server id. With a
+/// real server id, the fallback would delete a different post that uses the same
+/// photo, for example when an already deleted post is deleted again.
 Map<String, dynamic> buildSoftDeletePostParams({
   required String requestedPostId,
   required String contentHash,
@@ -43,7 +54,7 @@ Map<String, dynamic> buildSoftDeletePostParams({
   if (normalizedPostId.isNotEmpty) {
     params['p_requested_post_id'] = normalizedPostId;
   }
-  if (normalizedHash.isNotEmpty) {
+  if (normalizedHash.isNotEmpty && !_uuidPattern.hasMatch(normalizedPostId)) {
     params['p_content_hash'] = normalizedHash;
   }
   return params;
