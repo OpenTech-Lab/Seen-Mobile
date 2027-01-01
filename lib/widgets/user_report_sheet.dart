@@ -9,11 +9,17 @@ class UserReportSheet extends StatefulWidget {
     super.key,
     required this.onSubmit,
     this.closeOnSuccess = true,
+    this.title,
+    this.subtitle,
   });
 
   final Future<void> Function(UserReportReason reason, String? details)
   onSubmit;
   final bool closeOnSuccess;
+
+  /// Default to the wording for reporting a user.
+  final String? title;
+  final String? subtitle;
 
   @override
   State<UserReportSheet> createState() => _UserReportSheetState();
@@ -42,17 +48,19 @@ class _UserReportSheetState extends State<UserReportSheet> {
       final details = _detailsController.text.trim();
       await widget.onSubmit(_selectedReason, details.isEmpty ? null : details);
       if (mounted && widget.closeOnSuccess) {
-        Navigator.of(context).pop(true);
+        // Dismissed while sending: popping now would close the screen below.
+        if (ModalRoute.of(context)?.isCurrent ?? false) {
+          Navigator.of(context).pop(true);
+        }
       } else if (mounted) {
         setState(() => _isSubmitting = false);
       }
     } catch (error) {
+      debugPrint('[UserReportSheet] Failed to send report: $error');
       if (mounted) {
         setState(() {
           _isSubmitting = false;
-          _errorText = AppLocalizations.of(
-            context,
-          )!.failedError(error.toString());
+          _errorText = AppLocalizations.of(context)!.reportSendFailed;
         });
       }
     }
@@ -62,7 +70,7 @@ class _UserReportSheetState extends State<UserReportSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           SpotSpacing.lg,
           SpotSpacing.md,
@@ -84,9 +92,15 @@ class _UserReportSheetState extends State<UserReportSheet> {
                 ),
               ),
             ),
-            Text(l10n.reportUserTitle, style: SpotType.subheading),
+            Text(
+              widget.title ?? l10n.reportUserTitle,
+              style: SpotType.subheading,
+            ),
             const SizedBox(height: SpotSpacing.xs),
-            Text(l10n.reportUserSubtitle, style: SpotType.bodySecondary),
+            Text(
+              widget.subtitle ?? l10n.reportUserSubtitle,
+              style: SpotType.bodySecondary,
+            ),
             const SizedBox(height: SpotSpacing.lg),
             Text(l10n.reportReasonLabel, style: SpotType.body),
             const SizedBox(height: SpotSpacing.sm),

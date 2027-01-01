@@ -4,13 +4,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'package:mobile/features/event/event_repository.dart';
-import 'package:mobile/features/metadata/metadata_service.dart';
 import 'package:mobile/features/p2p/p2p_service.dart';
 import 'package:mobile/models/media_post.dart';
 import 'package:mobile/models/wallet_model.dart';
 import 'package:mobile/screens/discover_screen.dart';
 import 'package:mobile/screens/post_composer_screen.dart';
 import 'package:mobile/screens/user_profile_screen.dart';
+import 'package:mobile/services/follow_service.dart';
 import 'package:mobile/services/local_post_store.dart';
 import 'package:mobile/services/media_resolver.dart';
 import 'package:mobile/services/media_sync_service.dart';
@@ -18,6 +18,7 @@ import 'package:mobile/services/post_merge.dart';
 import 'package:mobile/services/post_thread_ordering.dart';
 import 'package:mobile/theme/spot_theme.dart';
 import 'package:mobile/l10n/app_localizations.dart';
+import 'package:mobile/widgets/post_report_sheet.dart';
 import 'package:mobile/widgets/post_thread_row.dart';
 
 const ValueKey<String> threadScreenEdgeSwipeBackRegionKey = ValueKey<String>(
@@ -63,6 +64,30 @@ bool postNeedsMediaHydration(MediaPost post) {
   return false;
 }
 
+/// Removes hidden posts from an already ordered thread.
+///
+/// This runs after ordering so that other people's answers to a hidden reply
+/// stay in the thread. A muted author's own thread still opens, because it can
+/// only be reached on purpose from their profile.
+List<ThreadedPostEntry> visibleThreadEntries(
+  List<ThreadedPostEntry> entries, {
+  required bool Function(String pubkey) isBlocked,
+  required bool Function(String pubkey) isMuted,
+  required Set<String> hiddenPostIds,
+}) {
+  if (entries.isEmpty) return entries;
+  final root = entries.first.post;
+  bool isHidden(MediaPost post) =>
+      hiddenPostIds.contains(post.nostrEventId) ||
+      isBlocked(post.pubkey) ||
+      (post.pubkey != root.pubkey && isMuted(post.pubkey));
+
+  if (isHidden(root)) return const [];
+  return entries
+      .where((entry) => !isHidden(entry.post))
+      .toList(growable: false);
+}
+
 class ThreadScreen extends StatefulWidget {
   const ThreadScreen({
     super.key,
@@ -88,16 +113,36 @@ class ThreadScreen extends StatefulWidget {
 class _ThreadScreenState extends State<ThreadScreen> {
   late List<MediaPost> _posts;
   final Set<String> _loadingMediaPostIds = {};
+  StreamSubscription<void>? _followSub;
 
   @override
   void initState() {
     super.initState();
     _posts = List<MediaPost>.from(widget.initialPosts);
+    unawaited(_initFollowState());
     unawaited(_primeThreadPosts());
   }
 
-  List<ThreadedPostEntry> get _entries =>
-      threadEntriesForRoot(_posts, widget.rootPostId);
+  @override
+  void dispose() {
+    _followSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _initFollowState() async {
+    _followSub = FollowService.instance.changes.listen((_) {
+      if (mounted) setState(() {});
+    });
+    await FollowService.instance.init();
+    if (mounted) setState(() {});
+  }
+
+  List<ThreadedPostEntry> get _entries => visibleThreadEntries(
+    threadEntriesForRoot(_posts, widget.rootPostId),
+    isBlocked: FollowService.instance.isBlocked,
+    isMuted: FollowService.instance.isMuted,
+    hiddenPostIds: FollowService.instance.hiddenPostIds,
+  );
 
   MediaPost? get _rootPost {
     for (final post in _posts) {
@@ -125,23 +170,8 @@ class _ThreadScreenState extends State<ThreadScreen> {
     );
   }
 
-  Future<void> _reportPost(MediaPost post) async {
-    try {
-      await MetadataService.instance.reportContent(
-        postId: post.nostrEventId,
-        contentHash: post.contentHash,
-        reason: 'harmful',
-        wallet: widget.wallet,
-      );
-      if (!mounted) return;
-      setState(() {
-        _posts = _posts.where((candidate) => candidate.id != post.id).toList();
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Reported. Content hidden.')),
-      );
-    } catch (_) {}
-  }
+  Future<void> _reportPost(MediaPost post) =>
+      showPostReportSheet(context, post: post, wallet: widget.wallet);
 
   void _mergePost(MediaPost post) {
     setState(() => _posts = mergePostsPreservingLocalState(_posts, [post]));
@@ -269,7 +299,9 @@ class _ThreadScreenState extends State<ThreadScreen> {
                   isMediaLoading: _loadingMediaPostIds.contains(post.id),
                   onAvatarTap: () => _openUserProfile(ctx, post.pubkey),
                   onTagTap: (tag) => _openDiscoverTag(ctx, tag),
-                  onReport: () => _reportPost(post),
+                  onReport: post.pubkey == widget.wallet.publicKeyHex
+                      ? null
+                      : () => _reportPost(post),
                   onLike: () => _toggleLike(post),
                   onMediaUpdated: _hydrateMediaPost,
                   onReply: () => showPostComposer(

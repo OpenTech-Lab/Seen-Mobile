@@ -28,6 +28,7 @@ import 'package:mobile/services/post_thread_ordering.dart';
 import 'package:mobile/services/user_prefs_service.dart';
 import 'package:mobile/l10n/app_localizations.dart';
 import 'package:mobile/theme/spot_theme.dart';
+import 'package:mobile/widgets/post_report_sheet.dart';
 import 'package:mobile/widgets/post_thread_row.dart';
 import 'package:mobile/widgets/profile_avatar.dart';
 import 'package:mobile/widgets/tabbed_screen_chrome.dart';
@@ -431,9 +432,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       _remotePosts,
       _persistedPosts,
     ]);
-    return filterPostsByBlockedAuthors(
+    return filterHiddenPosts(
       rebuilt,
-      blockedPubkeys: FollowService.instance.blocked.toSet(),
+      hiddenAuthors: FollowService.instance.hiddenAuthors,
+      hiddenPostIds: FollowService.instance.hiddenPostIds,
     );
   }
 
@@ -495,23 +497,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   // ── Post actions ──────────────────────────────────────────────────────────
 
-  Future<void> _reportPost(MediaPost post) async {
-    final l10n = AppLocalizations.of(context)!;
-    try {
-      await MetadataService.instance.reportContent(
-        postId: post.nostrEventId,
-        contentHash: post.contentHash,
-        reason: 'harmful',
-        wallet: widget.wallet,
-      );
-      setState(() => _posts = _posts.where((p) => p.id != post.id).toList());
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(l10n.reportedContentHidden)));
-      }
-    } catch (_) {}
-  }
+  Future<void> _reportPost(MediaPost post) =>
+      showPostReportSheet(context, post: post, wallet: widget.wallet);
 
   void _openUserProfile(BuildContext ctx, String pubkey) {
     if (pubkey == widget.wallet.publicKeyHex) return;
@@ -528,7 +515,11 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   List<MediaPost> get _trendingPosts {
     return visibleTrendingPosts(
       localPosts: _posts,
-      events: _repo.getAllEvents(),
+      events: filterHiddenEvents(
+        _repo.getAllEvents(),
+        hiddenAuthors: FollowService.instance.hiddenAuthors,
+        hiddenPostIds: FollowService.instance.hiddenPostIds,
+      ),
       scoring: _scoring,
     );
   }
@@ -703,7 +694,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       posts,
       query: _searchQuery,
       excludedAuthorPubkey: widget.wallet.publicKeyHex,
-      blockedAuthorPubkeys: FollowService.instance.blocked.toSet(),
+      blockedAuthorPubkeys: FollowService.instance.hiddenAuthors,
     );
     if (_isLoading && roots.isEmpty) {
       return Center(
@@ -775,7 +766,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                   isMediaLoading: _loadingMediaPostIds.contains(post.id),
                   onAvatarTap: () => _openUserProfile(ctx, post.pubkey),
                   onTagTap: _openDiscoverTag,
-                  onReport: () => _reportPost(post),
+                  onReport: post.pubkey == widget.wallet.publicKeyHex
+                      ? null
+                      : () => _reportPost(post),
                   onLike: () => _toggleLike(post),
                   onMediaUpdated: _hydrateMediaPost,
                   onReply: () => showPostComposer(
@@ -923,18 +916,12 @@ class _DiscoverSearchResultsScreenState
     _followChangesSub = FollowService.instance.changes.listen((_) {
       if (!mounted) return;
       setState(() {
-        _posts = filterPostsByBlockedAuthors(
-          _posts,
-          blockedPubkeys: _blockedPubkeys,
-        );
+        _posts = _visiblePosts(_posts);
         _profiles = _visibleProfiles(_profiles);
       });
     });
     setState(() {
-      _posts = filterPostsByBlockedAuthors(
-        _posts,
-        blockedPubkeys: _blockedPubkeys,
-      );
+      _posts = _visiblePosts(_posts);
       _profiles = _visibleProfiles(_profiles);
     });
   }
@@ -1015,15 +1002,18 @@ class _DiscoverSearchResultsScreenState
   List<MediaPost> _mergePosts(
     List<MediaPost> current,
     Iterable<MediaPost> incoming,
-  ) => filterPostsByBlockedAuthors(
-    mergePostsPreservingLocalState(current, incoming),
-    blockedPubkeys: _blockedPubkeys,
+  ) => _visiblePosts(mergePostsPreservingLocalState(current, incoming));
+
+  List<MediaPost> _visiblePosts(Iterable<MediaPost> posts) => filterHiddenPosts(
+    posts,
+    hiddenAuthors: FollowService.instance.hiddenAuthors,
+    hiddenPostIds: FollowService.instance.hiddenPostIds,
   );
 
   Future<void> _refresh() async {
     await _sub?.cancel();
     _repo.reset();
-    setState(() => _posts = List<MediaPost>.from(widget.initialPosts));
+    setState(() => _posts = _visiblePosts(widget.initialPosts));
     await _initFeed();
     if (_usesTabbedLayout) {
       setState(() => _isLoadingProfiles = true);
@@ -1091,23 +1081,8 @@ class _DiscoverSearchResultsScreenState
     }
   }
 
-  Future<void> _reportPost(MediaPost post) async {
-    final l10n = AppLocalizations.of(context)!;
-    try {
-      await MetadataService.instance.reportContent(
-        postId: post.nostrEventId,
-        contentHash: post.contentHash,
-        reason: 'harmful',
-        wallet: widget.wallet,
-      );
-      setState(() => _posts = _posts.where((p) => p.id != post.id).toList());
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(l10n.reportedContentHidden)));
-      }
-    } catch (_) {}
-  }
+  Future<void> _reportPost(MediaPost post) =>
+      showPostReportSheet(context, post: post, wallet: widget.wallet);
 
   void _openThread(BuildContext context, MediaPost post) {
     Navigator.of(context).push(
@@ -1191,7 +1166,7 @@ class _DiscoverSearchResultsScreenState
       _posts,
       query: _searchQuery,
       excludedAuthorPubkey: widget.wallet.publicKeyHex,
-      blockedAuthorPubkeys: _blockedPubkeys,
+      blockedAuthorPubkeys: FollowService.instance.hiddenAuthors,
     );
 
     if (_isLoadingPosts && roots.isEmpty) {
@@ -1234,7 +1209,9 @@ class _DiscoverSearchResultsScreenState
               isMediaLoading: _loadingMediaPostIds.contains(post.id),
               onAvatarTap: () => _openUserProfile(ctx, post.pubkey),
               onTagTap: _openDiscoverTag,
-              onReport: () => _reportPost(post),
+              onReport: post.pubkey == widget.wallet.publicKeyHex
+                  ? null
+                  : () => _reportPost(post),
               onLike: () => _toggleLike(post),
               onMediaUpdated: _hydrateMediaPost,
               onReply: () => showPostComposer(

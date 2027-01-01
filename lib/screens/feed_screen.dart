@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:mobile/l10n/app_localizations.dart';
 import 'package:mobile/core/tag_normalizer.dart';
 import 'package:mobile/features/event/event_repository.dart';
-import 'package:mobile/features/metadata/metadata_service.dart';
 import 'package:mobile/models/media_post.dart';
 import 'package:mobile/models/wallet_model.dart';
 import 'package:mobile/screens/discover_screen.dart';
@@ -27,6 +26,7 @@ import 'package:mobile/services/post_merge.dart';
 import 'package:mobile/services/post_thread_ordering.dart';
 import 'package:mobile/services/user_prefs_service.dart';
 import 'package:mobile/theme/spot_theme.dart';
+import 'package:mobile/widgets/post_report_sheet.dart';
 import 'package:mobile/widgets/tabbed_screen_chrome.dart';
 import 'package:mobile/widgets/post_thread_row.dart';
 
@@ -222,9 +222,10 @@ class FeedScreenState extends State<FeedScreen>
       _pagedPosts,
       _persistedPosts,
     ]);
-    return filterPostsByBlockedAuthors(
+    return filterHiddenPosts(
       merged.where((post) => !DeletedPosts.instance.contains(post)).toList(),
-      blockedPubkeys: FollowService.instance.blocked.toSet(),
+      hiddenAuthors: FollowService.instance.hiddenAuthors,
+      hiddenPostIds: FollowService.instance.hiddenPostIds,
     );
   }
 
@@ -248,15 +249,17 @@ class FeedScreenState extends State<FeedScreen>
 
     setState(() => _isFetchingMore = true);
     try {
-      final olderPosts = _visibleRemotePosts(
-        await _repo.fetchPostsPage(before: cursor, limit: 20),
-      );
+      final page = await _repo.fetchPostsPage(before: cursor, limit: 20);
+      final olderPosts = _visibleRemotePosts(page);
       if (mounted) {
         _pagedPosts = mergePostsPreservingLocalState(_pagedPosts, olderPosts);
         final merged = _rebuildPosts();
-        if (merged.isNotEmpty) {
-          _oldestTimestamp =
-              (merged.last.capturedAt.millisecondsSinceEpoch ~/ 1000) - 1;
+        // Move on by what was fetched, not by what is shown: a page can hold
+        // nothing but hidden posts.
+        if (page.isNotEmpty) {
+          _oldestTimestamp = page
+              .map((post) => post.capturedAt.millisecondsSinceEpoch ~/ 1000 - 1)
+              .reduce((oldest, next) => next < oldest ? next : oldest);
         }
         setState(() => _posts = merged);
       }
@@ -287,9 +290,10 @@ class FeedScreenState extends State<FeedScreen>
         (post) => !CacheManager.instance.isBlocked(post.contentHash),
       ),
     );
-    final visible = filterPostsByBlockedAuthors(
+    final visible = filterHiddenPosts(
       result,
-      blockedPubkeys: FollowService.instance.blocked.toSet(),
+      hiddenAuthors: FollowService.instance.hiddenAuthors,
+      hiddenPostIds: FollowService.instance.hiddenPostIds,
     );
     debugPrint('[FeedScreen] _mergePosts result: ${visible.length} posts');
     return visible;
@@ -346,23 +350,8 @@ class FeedScreenState extends State<FeedScreen>
     }
   }
 
-  Future<void> _reportPost(MediaPost post) async {
-    final l10n = AppLocalizations.of(context)!;
-    try {
-      await MetadataService.instance.reportContent(
-        postId: post.nostrEventId,
-        contentHash: post.contentHash,
-        reason: 'harmful',
-        wallet: widget.wallet,
-      );
-      setState(() => _posts = _posts.where((p) => p.id != post.id).toList());
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(l10n.reportedContentHidden)));
-      }
-    } catch (_) {}
-  }
+  Future<void> _reportPost(MediaPost post) =>
+      showPostReportSheet(context, post: post, wallet: widget.wallet);
 
   Future<void> _showInterestsIfNeeded() async {
     await UserPrefsService.instance.init();
@@ -405,7 +394,7 @@ class FeedScreenState extends State<FeedScreen>
       selfPubkey: widget.wallet.publicKeyHex,
       followedPubkeys: FollowService.instance.following.toSet(),
       followedTags: FollowService.instance.followedTags.toSet(),
-      blockedPubkeys: FollowService.instance.blocked.toSet(),
+      blockedPubkeys: FollowService.instance.hiddenAuthors,
     );
     debugPrint(
       '[FeedScreen] Following filter: ${_posts.length} total → ${filtered.length} visible',
@@ -641,7 +630,9 @@ class _LatestTabState extends State<_LatestTab> {
                   isMediaLoading: widget.loadingMediaPostIds.contains(post.id),
                   onAvatarTap: () => widget.onAvatarTap(ctx, post.pubkey),
                   onTagTap: (tag) => widget.onTagTap(ctx, tag),
-                  onReport: () => widget.onReport(post),
+                  onReport: post.pubkey == widget.wallet.publicKeyHex
+                      ? null
+                      : () => widget.onReport(post),
                   onLike: () => widget.onLike(post),
                   onMediaUpdated: widget.onMediaUpdated,
                   onReply: () => showPostComposer(
@@ -906,7 +897,9 @@ class _FollowingTab extends StatelessWidget {
                   isMediaLoading: loadingMediaPostIds.contains(post.id),
                   onAvatarTap: () => onAvatarTap(ctx, post.pubkey),
                   onTagTap: (tag) => onTagTap(ctx, tag),
-                  onReport: () => onReport(post),
+                  onReport: post.pubkey == wallet.publicKeyHex
+                      ? null
+                      : () => onReport(post),
                   onLike: () => onLike(post),
                   onMediaUpdated: onMediaUpdated,
                   onReply: () => showPostComposer(

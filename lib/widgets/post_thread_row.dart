@@ -11,6 +11,7 @@ import 'package:mobile/l10n/app_localizations.dart';
 import 'package:mobile/models/media_post.dart';
 import 'package:mobile/screens/media_detail_screen.dart';
 import 'package:mobile/services/geo_lookup.dart';
+import 'package:mobile/services/media_processing_service.dart';
 import 'package:mobile/theme/spot_theme.dart';
 import 'package:mobile/widgets/profile_avatar.dart';
 
@@ -841,13 +842,8 @@ class _PostMediaState extends State<_PostMedia> {
 
   bool _canRequestMedia() => !widget.isMediaLoading && !_isMediaUnavailableNow;
 
-  static bool _isVideo(String path) {
-    final p = path.toLowerCase();
-    return p.endsWith('.mp4') ||
-        p.endsWith('.mov') ||
-        p.endsWith('.avi') ||
-        p.endsWith('.mkv');
-  }
+  static bool _isVideo(String path) =>
+      MediaProcessingService.instance.isVideoPath(path);
 }
 
 class _TransportStatusChip extends StatelessWidget {

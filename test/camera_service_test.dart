@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
 import 'package:mobile/services/camera_service.dart';
+import 'package:mobile/services/image_decoding.dart';
 
 void main() {
   group('CameraService.applyFaceBlur', () {
@@ -105,7 +106,55 @@ void main() {
       final result = await service.applyFaceBlur(source);
       expect(result.path, source.path);
     });
+
+    test('throws instead of returning the original when it fails', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final tempDir = await Directory.systemTemp.createTemp(
+        'spot_face_blur_fail',
+      );
+      addTearDown(() => tempDir.delete(recursive: true));
+      final photo = File('${tempDir.path}/photo.jpg');
+      await photo.writeAsBytes(
+        img.encodeJpg(img.Image(width: 24, height: 24)),
+        flush: true,
+      );
+      final unreadable = File('${tempDir.path}/unreadable.jpg');
+      await unreadable.writeAsBytes(const [1, 2, 3], flush: true);
+
+      final detectorFails = CameraService.forTesting(
+        faceRegionDetector: const _FailingFaceRegionDetector(),
+        blurDirectoryLoader: () async => tempDir,
+      );
+      final cannotSave = CameraService.forTesting(
+        faceRegionDetector: _FakeFaceRegionDetector(const [
+          Rect.fromLTWH(4, 4, 8, 8),
+        ]),
+        blurDirectoryLoader: () async =>
+            throw const FileSystemException('full'),
+      );
+
+      for (final service in [detectorFails, cannotSave]) {
+        await expectLater(
+          service.applyFaceBlur(photo),
+          throwsA(isA<FaceBlurException>()),
+        );
+      }
+      for (final file in [unreadable, File('${tempDir.path}/missing.jpg')]) {
+        await expectLater(
+          detectorFails.applyFaceBlur(file),
+          throwsA(isA<UnreadablePhotoException>()),
+        );
+      }
+    });
   });
+}
+
+class _FailingFaceRegionDetector implements FaceRegionDetector {
+  const _FailingFaceRegionDetector();
+
+  @override
+  Future<List<Rect>> detectFaces(File imageFile) async =>
+      throw StateError('ML Kit unavailable');
 }
 
 class _FakeFaceRegionDetector implements FaceRegionDetector {

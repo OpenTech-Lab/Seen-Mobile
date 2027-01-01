@@ -15,6 +15,7 @@ import 'package:mobile/models/wallet_model.dart';
 import 'package:mobile/services/cache_manager.dart';
 import 'package:mobile/services/camera_service.dart';
 import 'package:mobile/services/cdn_media_service.dart';
+import 'package:mobile/services/image_decoding.dart';
 import 'package:mobile/services/media_processing_service.dart';
 import 'package:mobile/services/post_media_preparation_service.dart';
 import 'package:mobile/services/post_publish_service.dart';
@@ -234,6 +235,7 @@ class _PostComposerSheetState extends State<PostComposerSheet> {
       _tagFocus.requestFocus();
       return;
     }
+    if (!await _confirmUnblurredVideos() || !mounted) return;
     final declaration = await _showPostDeclaration();
     if (declaration == null) return;
     _isAiGenerated = declaration.isAiGenerated;
@@ -241,6 +243,57 @@ class _PostComposerSheetState extends State<PostComposerSheet> {
     await _publish(
       isAiGenerated: declaration.isAiGenerated,
       sourceType: declaration.sourceType,
+    );
+  }
+
+  bool _isVideo(XFile file) => MediaProcessingService.instance.isVideoPath(
+    file.path,
+    mimeType: file.mimeType,
+  );
+
+  /// Face blur only covers photos, so ask before posting a video with it on.
+  Future<bool> _confirmUnblurredVideos() async {
+    if (!_isDangerMode || !_mediaFiles.any(_isVideo)) return true;
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.videoFacesNotBlurredTitle, style: SpotType.subheading),
+        content: Text(
+          l10n.videoFacesNotBlurredBody,
+          style: SpotType.bodySecondary,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.cancelAction),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.postAnywayButton),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
+  }
+
+  Future<void> _showNotPosted({
+    required String title,
+    required String body,
+  }) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title, style: SpotType.subheading),
+        content: Text(body, style: SpotType.bodySecondary),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(MaterialLocalizations.of(ctx).okButtonLabel),
+          ),
+        ],
+      ),
     );
   }
 
@@ -296,10 +349,7 @@ class _PostComposerSheetState extends State<PostComposerSheet> {
             _mediaFiles.map(
               (xfile) => PostMediaAsset(
                 file: File(xfile.path),
-                isVideo: MediaProcessingService.instance.isVideoPath(
-                  xfile.path,
-                  mimeType: xfile.mimeType,
-                ),
+                isVideo: _isVideo(xfile),
               ),
             ),
             blurFaces: _isDangerMode,
@@ -413,7 +463,28 @@ class _PostComposerSheetState extends State<PostComposerSheet> {
     } catch (e) {
       if (!mounted) return;
       Navigator.of(context).pop(); // overlay
-      if (e is MissingCategoryTagError) {
+      if (e is FaceBlurException) {
+        unawaited(
+          _showNotPosted(
+            title: l10n.faceBlurFailedTitle,
+            body: l10n.faceBlurFailedBody,
+          ),
+        );
+      } else if (e is UnreadablePhotoException) {
+        unawaited(
+          _showNotPosted(
+            title: l10n.photoNotReadableTitle,
+            body: l10n.photoNotReadableBody,
+          ),
+        );
+      } else if (e is MediaProcessingException) {
+        unawaited(
+          _showNotPosted(
+            title: l10n.photoNotPreparedTitle,
+            body: l10n.photoNotPreparedBody,
+          ),
+        );
+      } else if (e is MissingCategoryTagError) {
         _showSnack(e.message);
       } else if (e is PublishDeniedError) {
         _showSnack(e.message);
@@ -1152,13 +1223,8 @@ class _MediaStrip extends StatelessWidget {
   final List<XFile> files;
   final void Function(int) onRemove;
 
-  static bool _isVideo(String path) {
-    final p = path.toLowerCase();
-    return p.endsWith('.mp4') ||
-        p.endsWith('.mov') ||
-        p.endsWith('.avi') ||
-        p.endsWith('.mkv');
-  }
+  static bool _isVideo(String path) =>
+      MediaProcessingService.instance.isVideoPath(path);
 
   @override
   Widget build(BuildContext context) {

@@ -1032,10 +1032,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unblockUser => 'Unblock user';
 
   @override
-  String get blockedUsersTitle => 'Blocked Users';
+  String get blockedUsersTitle => 'Blocked and muted users';
 
   @override
-  String get blockedUsersEmpty => 'You haven\'t blocked anyone.';
+  String get blockedUsersEmpty => 'You haven\'t blocked or muted anyone.';
 
   @override
   String get blockedUsersUnblockButton => 'Unblock';
@@ -1366,4 +1366,46 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reportReasonOther => 'Other';
+
+  @override
+  String get reportPostTitle => 'Report this post';
+
+  @override
+  String get reportPostSubtitle =>
+      'Tell moderators what is wrong with this post. It will be hidden for you.';
+
+  @override
+  String get reportSendFailed =>
+      'The report was not sent. Check your connection and try again.';
+
+  @override
+  String get faceBlurFailedTitle => 'Faces could not be blurred';
+
+  @override
+  String get faceBlurFailedBody =>
+      'Nothing was posted. Try another photo, or turn off Blur faces to post it as it is.';
+
+  @override
+  String get videoFacesNotBlurredTitle => 'Faces in videos are not blurred';
+
+  @override
+  String get videoFacesNotBlurredBody =>
+      'Blur faces only works on photos. Anyone in your video can be recognized.';
+
+  @override
+  String get postAnywayButton => 'Post anyway';
+
+  @override
+  String get photoNotReadableTitle => 'This photo could not be read';
+
+  @override
+  String get photoNotReadableBody =>
+      'Nothing was posted. Remove the photo or choose another one.';
+
+  @override
+  String get photoNotPreparedTitle => 'This photo could not be prepared';
+
+  @override
+  String get photoNotPreparedBody =>
+      'Nothing was posted. Check the free space on your phone and try again.';
 }

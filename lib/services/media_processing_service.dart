@@ -4,6 +4,18 @@ import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'package:mobile/services/image_decoding.dart';
+
+/// Thrown when the copy of a photo that is safe to upload could not be made.
+class MediaProcessingException implements Exception {
+  const MediaProcessingException(this.cause);
+
+  final Object cause;
+
+  @override
+  String toString() => 'MediaProcessingException: $cause';
+}
+
 class MediaProcessingService {
   MediaProcessingService._({Future<Directory> Function()? mediaDirLoader})
     : _mediaDirLoader = mediaDirLoader ?? getApplicationSupportDirectory;
@@ -13,6 +25,16 @@ class MediaProcessingService {
   factory MediaProcessingService.forTesting({
     required Future<Directory> Function() tempDirLoader,
   }) => MediaProcessingService._(mediaDirLoader: tempDirLoader);
+
+  static const _videoExtensions = [
+    '.mp4',
+    '.mov',
+    '.m4v',
+    '.webm',
+    '.3gp',
+    '.avi',
+    '.mkv',
+  ];
 
   static const uploadImageMaxDimension = 1600;
   static const uploadImageQualityCandidates = [82, 72, 62];
@@ -27,34 +49,25 @@ class MediaProcessingService {
   bool isVideoPath(String path, {String? mimeType}) {
     if (mimeType?.startsWith('video/') == true) return true;
     final lower = path.toLowerCase();
-    return lower.endsWith('.mp4') ||
-        lower.endsWith('.mov') ||
-        lower.endsWith('.avi') ||
-        lower.endsWith('.mkv');
+    return _videoExtensions.any(lower.endsWith);
   }
 
+  /// Re-encodes a photo for upload.
+  ///
+  /// Always writes a new file, even when the original is smaller. Photo files
+  /// carry hidden metadata such as the exact GPS position, and only the
+  /// re-encoded copy is free of it.
   Future<File> _optimizeImage(File file) async {
-    if (!file.existsSync()) return file;
-
+    final decoded = await decodePhoto(file);
     try {
-      final originalBytes = await file.readAsBytes();
-      final decoded = img.decodeImage(originalBytes);
-      if (decoded == null) return file;
-
-      final baked = img.bakeOrientation(decoded);
-      final resized = _resizeToFit(baked, uploadImageMaxDimension);
-      List<int>? bestEncoding;
-
-      for (final quality in uploadImageQualityCandidates) {
-        final encoded = img.encodeJpg(resized, quality: quality);
-        if (bestEncoding == null || encoded.length < bestEncoding.length) {
-          bestEncoding = encoded;
-        }
-      }
-
-      if (bestEncoding == null || bestEncoding.length >= originalBytes.length) {
-        return file;
-      }
+      final resized = _resizeToFit(
+        img.bakeOrientation(decoded),
+        uploadImageMaxDimension,
+      )..exif = img.ExifData();
+      final encoded = uploadImageQualityCandidates
+          // The encoder blends transparency into the image it is given.
+          .map((quality) => img.encodeJpg(resized.clone(), quality: quality))
+          .reduce((best, next) => next.length < best.length ? next : best);
 
       final baseDir = await _mediaDirLoader();
       final uploadDir = Directory(p.join(baseDir.path, 'spot_upload_media'));
@@ -68,10 +81,10 @@ class MediaProcessingService {
         '${DateTime.now().microsecondsSinceEpoch}.jpg',
       );
       final outputFile = File(outputPath);
-      await outputFile.writeAsBytes(bestEncoding, flush: true);
+      await outputFile.writeAsBytes(encoded, flush: true);
       return outputFile;
-    } catch (_) {
-      return file;
+    } catch (error, stackTrace) {
+      Error.throwWithStackTrace(MediaProcessingException(error), stackTrace);
     }
   }
 

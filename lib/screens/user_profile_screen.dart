@@ -15,6 +15,7 @@ import 'package:mobile/screens/discover_screen.dart';
 import 'package:mobile/screens/post_composer_screen.dart';
 import 'package:mobile/screens/thread_screen.dart';
 import 'package:mobile/services/app_data_reset_service.dart';
+import 'package:mobile/services/blocked_user_visibility.dart';
 import 'package:mobile/services/follow_service.dart';
 import 'package:mobile/services/local_post_store.dart';
 import 'package:mobile/services/media_resolver.dart';
@@ -22,6 +23,7 @@ import 'package:mobile/services/media_sync_service.dart';
 import 'package:mobile/services/post_merge.dart';
 import 'package:mobile/services/post_thread_ordering.dart';
 import 'package:mobile/theme/spot_theme.dart';
+import 'package:mobile/widgets/post_report_sheet.dart';
 import 'package:mobile/widgets/profile_avatar.dart';
 import 'package:mobile/widgets/profile_activity_summary.dart';
 import 'package:mobile/widgets/profile_post_thread_row.dart';
@@ -51,6 +53,7 @@ class _UserProfileScreenState extends State<UserProfileScreen>
     with SingleTickerProviderStateMixin {
   late final EventRepository _repo;
   StreamSubscription<void>? _repoSub;
+  StreamSubscription<void>? _followSub;
   StreamSubscription<void>? _resetSub;
   late final TabController _contentTabController;
 
@@ -70,6 +73,9 @@ class _UserProfileScreenState extends State<UserProfileScreen>
   void initState() {
     super.initState();
     _repo = EventRepository();
+    _followSub = FollowService.instance.changes.listen(
+      (_) => _syncVisiblePosts(),
+    );
     _contentTabController = TabController(length: 3, vsync: this)
       ..addListener(() {
         if (mounted) setState(() {});
@@ -84,6 +90,7 @@ class _UserProfileScreenState extends State<UserProfileScreen>
   @override
   void dispose() {
     _repoSub?.cancel();
+    _followSub?.cancel();
     _resetSub?.cancel();
     _blockPromptTimer?.cancel();
     _contentTabController.dispose();
@@ -143,10 +150,15 @@ class _UserProfileScreenState extends State<UserProfileScreen>
 
   void _syncVisiblePosts() {
     if (!mounted) return;
-    final rebuilt = reconcilePostsPreservingLocalState(_posts, [
-      _remotePosts,
-      _persistedPosts,
-    ]);
+    // Mute does not apply here: the person opened this profile on purpose.
+    final rebuilt = filterHiddenPosts(
+      reconcilePostsPreservingLocalState(_posts, [
+        _remotePosts,
+        _persistedPosts,
+      ]),
+      hiddenAuthors: const {},
+      hiddenPostIds: FollowService.instance.hiddenPostIds,
+    );
     if (orderedPostsEqual(rebuilt, _posts)) return;
     setState(() => _posts = rebuilt);
   }
@@ -281,23 +293,8 @@ class _UserProfileScreenState extends State<UserProfileScreen>
 
   // ── Post action ───────────────────────────────────────────────────────────
 
-  Future<void> _reportPost(MediaPost post) async {
-    final l10n = AppLocalizations.of(context)!;
-    try {
-      await MetadataService.instance.reportContent(
-        postId: post.nostrEventId,
-        contentHash: post.contentHash,
-        reason: 'harmful',
-        wallet: widget.wallet,
-      );
-      setState(() => _posts = _posts.where((p) => p.id != post.id).toList());
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(l10n.reportedContentHidden)));
-      }
-    } catch (_) {}
-  }
+  Future<void> _reportPost(MediaPost post) =>
+      showPostReportSheet(context, post: post, wallet: widget.wallet);
 
   Future<void> _reportUser() async {
     final l10n = AppLocalizations.of(context)!;

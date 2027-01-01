@@ -1,4 +1,5 @@
 import 'package:mobile/models/media_post.dart';
+import 'package:mobile/services/media_processing_service.dart';
 
 abstract final class MetadataPostMapper {
   MetadataPostMapper._();
@@ -93,15 +94,8 @@ abstract final class MetadataPostMapper {
 
   static String _primaryMediaType(MediaPost post) {
     if (post.isTextOnly) return 'text';
-    final path = post.mediaPath?.toLowerCase() ?? '';
-    if (path.endsWith('.mp4') ||
-        path.endsWith('.mov') ||
-        path.endsWith('.avi') ||
-        path.endsWith('.mkv') ||
-        path.endsWith('.webm')) {
-      return 'video';
-    }
-    return 'image';
+    final path = post.mediaPath ?? '';
+    return MediaProcessingService.instance.isVideoPath(path) ? 'video' : 'image';
   }
 
   static String? _normalizedOptionalText(String? value) {

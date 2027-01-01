@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:mobile/core/tag_normalizer.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// On-device follow/mute/block list (JSON file, never leaves the device).
+/// On-device follow/mute/block list and the posts this user reported (JSON
+/// file, never leaves the device).
 class FollowService {
   FollowService._();
 
@@ -17,7 +19,10 @@ class FollowService {
   Set<String> _muted = {};
   Set<String> _blocked = {};
   Set<String> _followedTags = {};
+  Set<String> _hiddenPostIds = {};
   bool _loaded = false;
+  bool _hasUnsavedChanges = false;
+  Directory? _debugStorageDirectory;
   final _changes = StreamController<void>.broadcast();
 
   Stream<void> get changes => _changes.stream;
@@ -38,6 +43,7 @@ class FollowService {
             .map((tag) => normalizeTag(tag.toString()))
             .where((tag) => tag.isNotEmpty)
             .toSet();
+        _hiddenPostIds = Set<String>.from(data['hiddenPostIds'] as List? ?? []);
       }
     } catch (_) {}
     _loaded = true;
@@ -52,6 +58,15 @@ class FollowService {
 
   List<String> get following => _following.toList();
   List<String> get blocked => _blocked.toList();
+
+  /// Muted authors who are not also blocked. Blocking implies muting.
+  List<String> get mutedOnly => _muted.difference(_blocked).toList();
+
+  /// Authors whose posts must not show up in feeds: blocked or muted.
+  Set<String> get hiddenAuthors => {..._blocked, ..._muted};
+
+  /// Ids of posts this user reported, which stay hidden on this device.
+  Set<String> get hiddenPostIds => Set.unmodifiable(_hiddenPostIds);
   List<String> get followedTags => _followedTags.toList()..sort();
 
   // ── Follow tag ────────────────────────────────────────────────────────────
@@ -76,6 +91,8 @@ class FollowService {
 
   Future<void> follow(String pubkey) async {
     _following.add(pubkey);
+    // Following someone whose posts stay hidden would make no sense.
+    if (!_blocked.contains(pubkey)) _muted.remove(pubkey);
     await _save();
     _emitChange();
   }
@@ -118,11 +135,23 @@ class FollowService {
     _emitChange();
   }
 
+  // ── Hidden posts ──────────────────────────────────────────────────────────
+
+  Future<void> hidePost(String postId) async {
+    await init();
+    if (postId.isEmpty) return;
+    // After a failed write, hiding the same post again tries the write again.
+    if (!_hiddenPostIds.add(postId) && !_hasUnsavedChanges) return;
+    await _save();
+    _emitChange();
+  }
+
   Future<void> clearAll() async {
     _following = {};
     _muted = {};
     _blocked = {};
     _followedTags = {};
+    _hiddenPostIds = {};
     _loaded = true;
     try {
       final file = await _file();
@@ -131,6 +160,10 @@ class FollowService {
       }
     } catch (_) {}
     _emitChange();
+  }
+
+  void debugSetStorageDirectory(Directory? directory) {
+    _debugStorageDirectory = directory;
   }
 
   // ── Persistence ───────────────────────────────────────────────────────────
@@ -144,13 +177,19 @@ class FollowService {
           'muted': _muted.toList(),
           'blocked': _blocked.toList(),
           'followedTags': _followedTags.toList(),
+          'hiddenPostIds': _hiddenPostIds.toList(),
         }),
       );
-    } catch (_) {}
+      _hasUnsavedChanges = false;
+    } catch (error) {
+      _hasUnsavedChanges = true;
+      debugPrint('[FollowService] Failed to save: $error');
+    }
   }
 
   Future<File> _file() async {
-    final dir = await getApplicationDocumentsDirectory();
+    final dir =
+        _debugStorageDirectory ?? await getApplicationDocumentsDirectory();
     return File('${dir.path}/$_fileName');
   }
 
