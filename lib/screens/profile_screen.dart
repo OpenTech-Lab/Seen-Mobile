@@ -24,6 +24,7 @@ import 'package:mobile/screens/thread_screen.dart';
 import 'package:mobile/services/app_data_reset_service.dart';
 import 'package:mobile/services/cache_manager.dart';
 import 'package:mobile/services/cdn_media_service.dart';
+import 'package:mobile/services/deleted_posts.dart';
 import 'package:mobile/services/follow_service.dart';
 import 'package:mobile/services/local_post_store.dart';
 import 'package:mobile/services/media_resolver.dart';
@@ -48,11 +49,20 @@ class ProfileScreen extends StatefulWidget {
     required this.wallet,
     required this.eventRepo,
     this.onWalletChanged,
+    this.postDeleter,
   });
 
   final WalletModel wallet;
   final EventRepository eventRepo;
   final ValueChanged<WalletModel>? onWalletChanged;
+
+  /// Deletes a post on the server. Defaults to [MetadataService.deletePost].
+  final Future<void> Function(
+    String postId,
+    String contentHash,
+    WalletModel wallet,
+  )?
+  postDeleter;
 
   @override
   State<ProfileScreen> createState() => ProfileScreenState();
@@ -236,7 +246,7 @@ class ProfileScreenState extends State<ProfileScreen>
     final rebuilt = reconcilePostsPreservingLocalState(_posts, [
       _remotePosts,
       _persistedPosts,
-    ]);
+    ]).where((post) => !DeletedPosts.instance.contains(post)).toList();
     if (orderedPostsEqual(rebuilt, _posts)) return;
     setState(() => _posts = rebuilt);
   }
@@ -313,17 +323,9 @@ class ProfileScreenState extends State<ProfileScreen>
 
   Future<void> _deletePost(MediaPost post) async {
     final l10n = AppLocalizations.of(context)!;
-    // Optimistic removal from UI
-    setState(() {
-      _posts = _posts
-          .where(
-            (candidate) =>
-                candidate.id != post.id &&
-                candidate.nostrEventId != post.nostrEventId &&
-                !candidate.contentHashes.any(post.contentHashes.contains),
-          )
-          .toList();
-    });
+    // Optimistic removal from the UI, the shared repository and local storage.
+    DeletedPosts.instance.add(post);
+    _syncVisiblePosts();
     await LocalPostStore.instance.removeMatchingPost(post);
     if (post.isPendingRetry) {
       await _purgePostCache(post);
@@ -335,7 +337,7 @@ class ProfileScreenState extends State<ProfileScreen>
       return;
     }
     try {
-      await MetadataService.instance.deletePost(
+      await (widget.postDeleter ?? MetadataService.instance.deletePost)(
         post.nostrEventId,
         post.contentHash,
         widget.wallet,
@@ -347,8 +349,10 @@ class ProfileScreenState extends State<ProfileScreen>
         ).showSnackBar(SnackBar(content: Text(l10n.postDeleted)));
       }
     } catch (e) {
-      await LocalPostStore.instance.savePost(post);
       // Restore post on failure
+      DeletedPosts.instance.remove(post);
+      _repo.addPost(post);
+      await LocalPostStore.instance.savePost(post);
       debugPrint(
         '[ProfileScreen] Failed to delete post ${post.nostrEventId}: $e',
       );

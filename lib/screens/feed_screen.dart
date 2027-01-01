@@ -14,6 +14,7 @@ import 'package:mobile/screens/post_composer_screen.dart';
 import 'package:mobile/screens/thread_screen.dart';
 import 'package:mobile/screens/user_profile_screen.dart';
 import 'package:mobile/services/cache_manager.dart';
+import 'package:mobile/services/deleted_posts.dart';
 import 'package:mobile/features/p2p/p2p_service.dart';
 import 'package:mobile/services/app_data_reset_service.dart';
 import 'package:mobile/services/blocked_user_visibility.dart';
@@ -222,7 +223,7 @@ class FeedScreenState extends State<FeedScreen>
       _persistedPosts,
     ]);
     return filterHiddenPosts(
-      merged,
+      merged.where((post) => !DeletedPosts.instance.contains(post)).toList(),
       hiddenAuthors: FollowService.instance.hiddenAuthors,
       hiddenPostIds: FollowService.instance.hiddenPostIds,
     );

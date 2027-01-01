@@ -6,11 +6,17 @@ import 'package:mobile/features/metadata/metadata_service.dart';
 import 'package:mobile/models/event_model.dart';
 import 'package:mobile/models/media_post.dart';
 import 'package:mobile/models/witness_model.dart';
+import 'package:mobile/services/deleted_posts.dart';
 
 /// Aggregates Supabase metadata rows into [CivicEvent] domain objects.
 class EventRepository {
   EventRepository({MetadataService? metadataService})
-    : _metadata = metadataService ?? MetadataService.instance;
+    : _metadata = metadataService ?? MetadataService.instance {
+    _deletedSub = DeletedPosts.instance.changes.listen((_) {
+      final posts = _allKnownPosts();
+      _replaceCache(posts, witnesses: _currentWitnessesForPosts(posts));
+    });
+  }
 
   final MetadataService _metadata;
   final _trust = const TrustService();
@@ -19,6 +25,7 @@ class EventRepository {
   final Map<String, MediaPost> _optimisticPostsById = {};
   final _controller = StreamController<CivicEvent>.broadcast();
   final _changes = StreamController<void>.broadcast();
+  late final StreamSubscription<void> _deletedSub;
 
   StreamSubscription<List<Map<String, dynamic>>>? _globalPostsSub;
   StreamSubscription<List<Map<String, dynamic>>>? _profileSub;
@@ -49,6 +56,9 @@ class EventRepository {
     unawaited(_attachStreams(authorPubkey: authorPubkey));
     return _controller.stream;
   }
+
+  /// Emits whenever the cached events change, without opening any streams.
+  Stream<void> get changes => _changes.stream;
 
   Stream<void> subscribeToChanges() {
     _globalRequested = true;
@@ -196,6 +206,7 @@ class EventRepository {
   }
 
   Future<void> dispose() async {
+    await _deletedSub.cancel();
     await _cancelStreams();
     await _controller.close();
     await _changes.close();
@@ -314,8 +325,9 @@ class EventRepository {
     };
     final nextCache = <String, CivicEvent>{};
 
-    final sortedPosts = posts.toList()
-      ..sort((a, b) => a.capturedAt.compareTo(b.capturedAt));
+    final sortedPosts =
+        posts.where((post) => !DeletedPosts.instance.contains(post)).toList()
+          ..sort((a, b) => a.capturedAt.compareTo(b.capturedAt));
 
     for (final original in sortedPosts) {
       final post = existingPosts.containsKey(original.id)
